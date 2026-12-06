@@ -469,7 +469,7 @@ function updateSaveState() {
   }
 }
 
-async function guardarPedido() {
+async function guardarPedido(opciones = {}) {
   if (state.saving) return;
   const items = [...state.items.entries()].map(([articleId, item]) => {
     const base = { articleId, cajas: item.cajas, unidades: item.unidades };
@@ -495,9 +495,28 @@ async function guardarPedido() {
   }
 
   const requestedBy = state.requestedBy.trim();
-  if (items.length && !requestedBy) {
-    ui.toast('Escribe quién realiza el pedido antes de guardar.', 'warn');
-    document.getElementById('realizado-por')?.focus();
+  if (items.length && !requestedBy && !opciones.sinNombre) {
+    let continuar = false;
+    ui.openModal({
+      title: 'Falta el nombre',
+      body: `
+        <p class="modal-text">No has indicado <strong>quién realiza el pedido</strong>.</p>
+        <p class="modal-text">Puedes escribir un nombre o guardarlo igualmente. En economato aparecerá como «Sin especificar».</p>`,
+      confirmText: 'Guardar sin nombre',
+      cancelText: 'Escribir nombre',
+      onSubmit: () => {
+        continuar = true;
+        guardarPedido({ sinNombre: true });
+      },
+      onClose: () => {
+        if (continuar) return;
+        const input = document.getElementById('realizado-por');
+        if (input) {
+          input.focus();
+          input.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        }
+      },
+    });
     return;
   }
   state.requestedBy = requestedBy;
@@ -814,7 +833,7 @@ function renderOrderCard(order) {
     <div class="order-head">
       <div>
         <h2>${ui.esc(order.departmentName)}</h2>
-        <p>${order.requestedBy ? `Realizado por <strong>${ui.esc(order.requestedBy)}</strong> · ` : ''}${order.items.length} artículos · actualizado a las ${ui.fmtTime(order.updatedAt)}</p>
+        <p>Realizado por <strong>${ui.esc(order.requestedBy || 'Sin especificar')}</strong> · ${order.items.length} artículos · actualizado a las ${ui.fmtTime(order.updatedAt)}</p>
       </div>
       <div class="spacer"></div>
       <a class="btn ghost sm" href="${printHref}" target="_blank" rel="noopener">${ui.icon('printer')} Imprimir</a>

@@ -220,7 +220,7 @@ function hojaDepartamento(dept, order, fecha, primera) {
             </div>
             <div class="meta">
               <span>${primera ? esc(formatFechaLarga(fecha)) : ''}</span>
-              <span class="meta-person">${order.requestedBy ? `Realizado por: <strong>${esc(order.requestedBy)}</strong>` : ''}</span>
+              <span class="meta-person">Realizado por: <strong>${esc(order.requestedBy || 'Sin especificar')}</strong></span>
               <span>${hora ? `Guardado a las ${esc(hora)}` : ''} · ${order.items.length} artículos</span>
             </div>
           </th>

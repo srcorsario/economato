@@ -6,7 +6,8 @@ economato reciba, imprima y resuma los pedidos del día.
 Sustituye la hoja de Excel `HOJA PEDIDOS TODOS DEPART.xlsx` por una aplicación en la que:
 
 - cada departamento entra con su usuario y solo ve su propio pedido;
-- cada pedido indica **quién lo realiza**, aunque se acceda con la contraseña del departamento;
+- cada pedido indica **quién lo realiza** (o «Sin especificar»), aunque se acceda con la contraseña
+  del departamento;
 - las cantidades se indican **por cajas y por unidades**;
 - solo se guardan los artículos a los que se ha añadido cantidad;
 - se pueden **añadir artículos que no estén en la lista**, solo para ese pedido;
@@ -99,8 +100,9 @@ node herramientas/resetear-password.mjs economato nuevaContraseña
 ### Departamento
 
 1. Entrar con el usuario del departamento.
-2. Escribir en **Realizado por** el nombre de la persona que prepara el pedido. Es obligatorio para
-   guardar, queda en la cabecera y se recuerda para la próxima vez.
+2. Escribir en **Realizado por** el nombre de la persona que prepara el pedido. Se recuerda para la
+   próxima vez. Si se deja vacío, la aplicación pide confirmación y el pedido se guarda igualmente,
+   marcado como «Sin especificar».
 3. Elegir el día (por defecto, hoy).
 4. Buscar el artículo y añadir **cajas** y/o **unidades** con los botones `−` / `+` o escribiendo
    la cantidad.
