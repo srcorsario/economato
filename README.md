@@ -159,8 +159,10 @@ La hoja de pedido se genera en formato **A4** pensado para imprimir:
 El resumen mensual también se imprime en A4, con una tabla por departamento; el nombre del
 departamento aparece en la cabecera de todas las páginas de su tabla.
 
-En el diálogo de impresión conviene elegir papel **A4** y desactivar «Encabezados y pies de página»
-del navegador: la hoja ya lleva su propia cabecera y así se aprovecha todo el papel.
+En el diálogo de impresión elige papel **A4**, escala **100 %**, márgenes **Predeterminado** (o
+«Ninguno»: la hoja ya reserva 11 mm a cada lado) y activa **«Gráficos de fondo»** si quieres conservar
+las bandas de color de las categorías. Desactiva «Encabezados y pies de página» del navegador: la hoja
+ya lleva su propia cabecera y así se aprovecha todo el papel.
 
 ---
 

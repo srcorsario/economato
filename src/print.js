@@ -125,8 +125,14 @@ function printStyles() {
       body { background: #fff; font-size: 9.5pt; }
       .no-print { display: none !important; }
       .hoja {
-        width: auto; min-height: 0; margin: 0; padding: 0; box-shadow: none;
-        break-after: page; page-break-after: always;
+        width: 188mm;
+        max-width: 100%;
+        min-height: 0;
+        margin: 0 auto;
+        padding: 0;
+        box-shadow: none;
+        break-after: page;
+        page-break-after: always;
       }
       .hoja:last-of-type { break-after: auto; page-break-after: auto; }
       table.tabla td { padding: 3.4px 5px; font-size: 9pt; }
