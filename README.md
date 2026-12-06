@@ -132,14 +132,22 @@ vistas **Día**, **Resumen** y **Catálogo**, que mantienen el diseño de escrit
 
 ### Impresión
 
-La hoja de pedido se genera en formato A4 pensado para imprimir:
+La hoja de pedido se genera en formato **A4** pensado para imprimir:
 
 - una página por departamento cuando se imprimen todos;
+- si un pedido ocupa varias hojas, la cabecera con el departamento, la fecha y las columnas
+  **se repite en cada página**;
 - las categorías se mantienen como filas de sección;
 - solo aparecen los artículos con cantidad;
 - columnas `Producto`, `Stock teórico`, `Cajas`, `Uds` y `Servido` (esta última en blanco para
   anotar a mano lo servido);
 - botón **Imprimir** que abre directamente el diálogo de impresión del navegador.
+
+El resumen mensual también se imprime en A4, con una tabla por departamento; el nombre del
+departamento aparece en la cabecera de todas las páginas de su tabla.
+
+En el diálogo de impresión conviene elegir papel **A4** y desactivar «Encabezados y pies de página»
+del navegador: la hoja ya lleva su propia cabecera y así se aprovecha todo el papel.
 
 ---
 
@@ -283,7 +291,7 @@ node tests/api.test.mjs
 
 (o `npm test`, si la política de PowerShell lo permite).
 
-Arranca un servidor aislado con un directorio temporal y un puerto aleatorio, ejecuta 65
+Arranca un servidor aislado con un directorio temporal y un puerto aleatorio, ejecuta 67
 comprobaciones (login, permisos, guardado, impresión, resumen, CSV, catálogo, usuarios y estáticos)
 y lo apaga al terminar.
 

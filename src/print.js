@@ -72,6 +72,16 @@ function printStyles() {
       background: var(--soft); border: 1px solid var(--line); padding: 5px 6px;
       font-size: 7.6pt; letter-spacing: .09em; text-transform: uppercase; color: #3d453f; text-align: left;
     }
+    /* La cabecera va dentro de <thead> para que se repita en todas las páginas */
+    table.tabla tr.doc-head-row > th {
+      background: transparent; border: 0; padding: 0;
+      text-transform: none; letter-spacing: normal; font-size: inherit; color: var(--ink);
+    }
+    table.tabla tr.doc-head-row { break-inside: avoid; }
+    table.tabla tr.run-row > th {
+      background: var(--green); color: #fff; border: 0; padding: 4px 6px;
+      font-size: 7.6pt; letter-spacing: .12em; text-transform: uppercase;
+    }
     table.tabla td { border: 1px solid var(--line); padding: 4.6px 6px; font-size: 9.4pt; vertical-align: middle; }
     table.tabla tr { break-inside: avoid; }
     .col-num { width: 13mm; text-align: center !important; }
@@ -84,6 +94,7 @@ function printStyles() {
       text-transform: uppercase; padding: 5px 6px;
     }
     tr.cat { break-after: avoid; }
+    tr.sub { break-after: avoid; }
     .doc-foot { margin-top: auto; padding-top: 7mm; display: flex; align-items: flex-end; justify-content: space-between; gap: 20px; }
     .totales { font-size: 9pt; color: #333a35; }
     .totales strong { color: var(--green); }
@@ -98,6 +109,9 @@ function printStyles() {
       border-bottom: 1px solid var(--line); padding-bottom: 2mm; }
     tr.grupo td { background: #f3f1e9; font-weight: 700; font-size: 8.6pt; text-transform: uppercase; letter-spacing: .07em; }
     tr.sub td { background: #faf9f4; font-weight: 600; font-size: 8.4pt; font-style: italic; }
+    .dept-block { margin-top: 4mm; break-inside: auto; }
+    .dept-block thead { break-after: avoid; }
+    h2.sec { break-after: avoid; }
     .pie-nota { margin-top: 4mm; font-size: 8pt; color: var(--muted); }
     @media screen and (max-width: 900px) {
       .hoja { width: auto; min-height: 0; margin: 10px; padding: 18px 14px; }
@@ -187,27 +201,31 @@ function hojaDepartamento(dept, order, fecha, primera) {
     .join('');
 
   return `<section class="hoja">
-    <header class="doc-head">
-      <div class="brand">
-        <div class="brand-mark">E</div>
-        <div class="brand-text"><strong>ECONOMATO</strong><span>Pedidos internos</span></div>
-      </div>
-      <div class="doc-title">
-        <h1>HOJA DE PEDIDO</h1>
-        <p class="dept">${esc(dept.name)}</p>
-      </div>
-      <div class="doc-date">
-        <span>DÍA</span>
-        <strong>${esc(formatFecha(fecha))}</strong>
-      </div>
-    </header>
-    <div class="meta">
-      <span>${primera ? esc(formatFechaLarga(fecha)) : ''}</span>
-      <span>${hora ? `Guardado a las ${esc(hora)}` : ''} · ${order.items.length} artículos</span>
-    </div>
     <table class="tabla">
       <thead>
-        <tr>
+        <tr class="doc-head-row">
+          <th colspan="5">
+            <div class="doc-head">
+              <div class="brand">
+                <div class="brand-mark">E</div>
+                <div class="brand-text"><strong>ECONOMATO</strong><span>Pedidos internos</span></div>
+              </div>
+              <div class="doc-title">
+                <h1>HOJA DE PEDIDO</h1>
+                <p class="dept">${esc(dept.name)}</p>
+              </div>
+              <div class="doc-date">
+                <span>DÍA</span>
+                <strong>${esc(formatFecha(fecha))}</strong>
+              </div>
+            </div>
+            <div class="meta">
+              <span>${primera ? esc(formatFechaLarga(fecha)) : ''}</span>
+              <span>${hora ? `Guardado a las ${esc(hora)}` : ''} · ${order.items.length} artículos</span>
+            </div>
+          </th>
+        </tr>
+        <tr class="cols">
           <th>Producto</th>
           <th class="col-stock">Stock teórico</th>
           <th class="col-num">Cajas</th>
@@ -284,34 +302,53 @@ export function renderResumenHoja({ user, mes, departamento }) {
 
   let detalle = '';
   if (data.articulos.length) {
-    let deptActual;
-    let catActual;
-    const filas = data.articulos
-      .map((a) => {
-        let extra = '';
-        if (a.departmentId !== deptActual) {
-          deptActual = a.departmentId;
-          catActual = undefined;
-          extra += `<tr class="grupo"><td colspan="5">${esc(a.departmentName)}</td></tr>`;
-        }
-        if (a.category !== catActual) {
-          catActual = a.category;
-          extra += `<tr class="sub"><td colspan="5">${esc(a.category || 'General')}</td></tr>`;
-        }
-        return `${extra}<tr>
-          <td>${esc(a.name)}</td>
-          <td class="stock">${esc(a.stockText || '—')}</td>
-          <td class="num">${a.cajas || '—'}</td>
-          <td class="num">${a.unidades || '—'}</td>
-          <td class="num">${a.pedidos}</td>
-        </tr>`;
-      })
+    const bloques = [];
+    let actual = null;
+    for (const a of data.articulos) {
+      if (!actual || actual.id !== a.departmentId) {
+        actual = { id: a.departmentId, name: a.departmentName, categorias: [] };
+        bloques.push(actual);
+      }
+      let categoria = actual.categorias[actual.categorias.length - 1];
+      if (!categoria || categoria.name !== a.category) {
+        categoria = { name: a.category, items: [] };
+        actual.categorias.push(categoria);
+      }
+      categoria.items.push(a);
+    }
+
+    const tablas = bloques
+      .map(
+        (bloque) => `<div class="dept-block">
+          <table class="tabla">
+            <thead>
+              <tr class="run-row"><th colspan="5">${esc(bloque.name)} · ${esc(formatMesLargo(mes))}</th></tr>
+              <tr><th>Producto</th><th class="col-stock">Stock teórico</th><th class="col-num">Cajas</th><th class="col-num">Uds</th><th class="col-num">Veces</th></tr>
+            </thead>
+            <tbody>
+              ${bloque.categorias
+                .map(
+                  (categoria) =>
+                    `<tr class="sub"><td colspan="5">${esc(categoria.name || 'General')}</td></tr>${categoria.items
+                      .map(
+                        (a) => `<tr>
+                          <td>${esc(a.name)}</td>
+                          <td class="stock">${esc(a.stockText || '—')}</td>
+                          <td class="num">${a.cajas || '—'}</td>
+                          <td class="num">${a.unidades || '—'}</td>
+                          <td class="num">${a.pedidos}</td>
+                        </tr>`,
+                      )
+                      .join('')}`,
+                )
+                .join('')}
+            </tbody>
+          </table>
+        </div>`,
+      )
       .join('');
-    detalle = `<h2 class="sec">Detalle de artículos pedidos</h2>
-      <table class="tabla">
-        <thead><tr><th>Producto</th><th class="col-stock">Stock teórico</th><th class="col-num">Cajas</th><th class="col-num">Uds</th><th class="col-num">Veces</th></tr></thead>
-        <tbody>${filas}</tbody>
-      </table>`;
+
+    detalle = `<h2 class="sec">Detalle de artículos pedidos</h2>${tablas}`;
   }
 
   const body = `<section class="hoja">

@@ -153,6 +153,7 @@ try {
   check('la hoja incluye el artículo pedido', r.text.includes('AGUA SIN GAS CRISTAL 0,5L.'));
   check('la hoja incluye la columna SERVIDO', r.text.includes('Servido'));
   check('la hoja incluye los totales', r.text.includes('cajas'));
+  check('la cabecera se repite en todas las páginas', r.text.includes('doc-head-row'));
 
   r = await req('GET', `/imprimir?fecha=${HOY}&departamento=wimbledon`);
   check('cafetería no puede imprimir otro departamento', !r.text.includes('Wimbledon') && r.text.includes('Cafetería'));
@@ -193,6 +194,7 @@ try {
 
   r = await req('GET', `/imprimir/resumen?mes=${MES}`);
   check('resumen imprimible', r.status === 200 && r.text.includes('RESUMEN MENSUAL'));
+  check('el resumen imprime una tabla por departamento', r.text.includes('dept-block'));
 
   console.log('\n5. Artículos ocultos');
   r = await req('PUT', '/api/admin/articulos/art-cafeteria-004', { active: false });
