@@ -11,7 +11,7 @@ import {
   sessionCookie,
   verifyPassword,
 } from './auth.js';
-import { collator, entero, HttpError, isValidDate, json, texto, todayMadrid } from './util.js';
+import { collator, entero, HttpError, isValidDate, json, slugify, texto, todayMadrid } from './util.js';
 import { resumenMensual } from './resumen.js';
 
 const loginAttempts = new Map();
@@ -224,13 +224,36 @@ async function handleGuardarPedido(req, res, departmentId, fecha) {
   const previous = new Map((existing?.items || []).map((i) => [i.articleId, i]));
 
   const chosen = new Map();
+  const requestedBy = texto(body?.requestedBy, 80);
   const rawItems = Array.isArray(body.items) ? body.items : [];
   for (const raw of rawItems) {
     const articleId = String(raw?.articleId ?? '');
     const cajas = entero(raw?.cajas, { max: 9999 });
     const unidades = entero(raw?.unidades, { max: 9999 });
-    if (!articleId || cajas + unidades <= 0) continue;
+    if (cajas + unidades <= 0) continue;
 
+    const manualName = texto(raw?.name, 120);
+    const isManual = Boolean(raw?.custom) || articleId.startsWith('manual-');
+    if (isManual) {
+      if (!manualName) continue;
+      const id = articleId.startsWith('manual-')
+        ? articleId.slice(0, 90)
+        : `manual-${slugify(manualName).slice(0, 50)}`;
+      chosen.set(id, {
+        articleId: id,
+        name: manualName,
+        categoryId: null,
+        category: 'Añadidos manualmente',
+        stockText: null,
+        unidad: 'ud',
+        cajas,
+        unidades,
+        custom: true,
+      });
+      continue;
+    }
+
+    if (!articleId) continue;
     const article = active.get(articleId);
     if (article) {
       chosen.set(articleId, {
@@ -250,8 +273,8 @@ async function handleGuardarPedido(req, res, departmentId, fecha) {
   }
 
   const items = [...chosen.values()].sort((a, b) => {
-    const oa = active.get(a.articleId)?.order ?? 100000;
-    const ob = active.get(b.articleId)?.order ?? 100000;
+    const oa = active.get(a.articleId)?.order ?? (a.custom ? 200000 : 100000);
+    const ob = active.get(b.articleId)?.order ?? (b.custom ? 200000 : 100000);
     return oa - ob || collator.compare(a.name, b.name);
   });
 
@@ -268,6 +291,7 @@ async function handleGuardarPedido(req, res, departmentId, fecha) {
   let order;
   if (existing) {
     existing.items = items;
+    existing.requestedBy = requestedBy;
     existing.updatedAt = now;
     existing.updatedBy = user.username;
     order = existing;
@@ -276,6 +300,7 @@ async function handleGuardarPedido(req, res, departmentId, fecha) {
       id: newId('pedido'),
       date: fecha,
       departmentId,
+      requestedBy,
       createdAt: now,
       createdBy: user.username,
       updatedAt: now,

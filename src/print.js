@@ -65,7 +65,9 @@ function printStyles() {
     .doc-date { text-align: right; min-width: 34mm; }
     .doc-date span { display: block; font-size: 7.5pt; letter-spacing: .12em; color: var(--muted); }
     .doc-date strong { font-size: 12.5pt; }
-    .meta { display: flex; justify-content: space-between; gap: 10px; margin: 7px 0 10px; font-size: 8.5pt; color: var(--muted); }
+    .meta { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 12px; margin: 7px 0 10px; font-size: 8.5pt; color: var(--muted); }
+    .meta span:empty { display: none; }
+    .meta-person strong { color: var(--green); }
     table.tabla { width: 100%; border-collapse: collapse; }
     table.tabla thead { display: table-header-group; }
     table.tabla th {
@@ -218,6 +220,7 @@ function hojaDepartamento(dept, order, fecha, primera) {
             </div>
             <div class="meta">
               <span>${primera ? esc(formatFechaLarga(fecha)) : ''}</span>
+              <span class="meta-person">${order.requestedBy ? `Realizado por: <strong>${esc(order.requestedBy)}</strong>` : ''}</span>
               <span>${hora ? `Guardado a las ${esc(hora)}` : ''} · ${order.items.length} artículos</span>
             </div>
           </th>

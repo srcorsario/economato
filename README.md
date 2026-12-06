@@ -6,8 +6,10 @@ economato reciba, imprima y resuma los pedidos del día.
 Sustituye la hoja de Excel `HOJA PEDIDOS TODOS DEPART.xlsx` por una aplicación en la que:
 
 - cada departamento entra con su usuario y solo ve su propio pedido;
+- cada pedido indica **quién lo realiza**, aunque se acceda con la contraseña del departamento;
 - las cantidades se indican **por cajas y por unidades**;
 - solo se guardan los artículos a los que se ha añadido cantidad;
+- se pueden **añadir artículos que no estén en la lista**, solo para ese pedido;
 - se mantienen las **categorías** de cada departamento;
 - economato imprime la **hoja del día** con los artículos pedidos y una columna `SERVIDO` en blanco;
 - al final de mes hay un **sumatorio** de todo lo pedido, con exportación a CSV.
@@ -97,14 +99,21 @@ node herramientas/resetear-password.mjs economato nuevaContraseña
 ### Departamento
 
 1. Entrar con el usuario del departamento.
-2. Elegir el día (por defecto, hoy).
-3. Buscar el artículo y añadir **cajas** y/o **unidades** con los botones `−` / `+` o escribiendo
+2. Escribir en **Realizado por** el nombre de la persona que prepara el pedido. Es obligatorio para
+   guardar, queda en la cabecera y se recuerda para la próxima vez.
+3. Elegir el día (por defecto, hoy).
+4. Buscar el artículo y añadir **cajas** y/o **unidades** con los botones `−` / `+` o escribiendo
    la cantidad.
-4. Pulsar **Guardar pedido**.
+5. Si falta algún artículo, pulsar **Añadir artículo**, escribir su nombre y las cajas/unidades.
+   Se añade al pedido bajo «Añadidos manualmente» sin modificar el catálogo.
+6. Pulsar **Guardar pedido**.
 
 Solo se almacenan las líneas con cantidad. Si más adelante se pone una cantidad a cero, el artículo
 desaparece del pedido al guardar. El **stock teórico** se muestra únicamente en la pantalla del
 departamento, como orientación para decidir la cantidad; no se imprime en la hoja de economato.
+
+Los artículos manuales son solo para ese pedido. Si se repiten habitualmente, conviene darlos de
+alta en **Catálogo → Artículos** para que aparezcan siempre en la lista.
 
 ### Uso en tablet
 
@@ -139,6 +148,8 @@ La hoja de pedido se genera en formato **A4** pensado para imprimir:
   **se repite en cada página**;
 - las categorías se mantienen como filas de sección;
 - solo aparecen los artículos con cantidad;
+- los artículos manuales aparecen bajo la sección «Añadidos manualmente»;
+- la cabecera incluye **quién realiza el pedido**;
 - columnas `Producto`, `Cajas`, `Uds` y `Servido` (esta última en blanco para anotar a mano lo
   servido); el stock teórico no se imprime, queda solo en la pantalla del departamento;
 - botón **Imprimir** que abre directamente el diálogo de impresión del navegador.
@@ -291,7 +302,7 @@ node tests/api.test.mjs
 
 (o `npm test`, si la política de PowerShell lo permite).
 
-Arranca un servidor aislado con un directorio temporal y un puerto aleatorio, ejecuta 69
+Arranca un servidor aislado con un directorio temporal y un puerto aleatorio, ejecuta 78
 comprobaciones (login, permisos, guardado, impresión, resumen, CSV, catálogo, usuarios y estáticos)
 y lo apaga al terminar.
 

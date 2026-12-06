@@ -482,6 +482,39 @@ select.select:focus {
   max-width: 380px;
 }
 
+.person-field {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  flex: 0 1 235px;
+  min-width: 190px;
+}
+
+.person-field label {
+  font-size: 9.5px;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--muted);
+  padding-left: 2px;
+}
+
+.person-field input {
+  width: 100%;
+  border: 1px solid var(--line-strong);
+  background: var(--surface);
+  border-radius: 10px;
+  padding: 8px 11px;
+  font-size: 13.5px;
+  outline: none;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.person-field input:focus {
+  border-color: var(--brand-600);
+  box-shadow: 0 0 0 3px rgba(31, 77, 58, 0.1);
+}
+
 .search-box .icon {
   position: absolute;
   left: 11px;
@@ -646,6 +679,43 @@ select.select:focus {
 .stock-badge b {
   color: var(--ink-soft);
   font-weight: 600;
+}
+
+.cat-block.is-manual {
+  border-color: #e4d2ab;
+}
+
+.cat-block.is-manual .cat-head {
+  background: linear-gradient(180deg, #fdf8ec, #faf1dd);
+}
+
+.manual-badge {
+  background: var(--gold-soft);
+  border-color: #e8d8b4;
+  color: #8a6420;
+}
+
+.manual-remove {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  border: 0;
+  background: transparent;
+  color: var(--danger);
+  font-size: 11.5px;
+  font-weight: 600;
+  padding: 4px 2px;
+  cursor: pointer;
+  border-radius: 6px;
+}
+
+.manual-remove:hover {
+  background: var(--danger-soft);
+}
+
+.manual-remove .icon {
+  width: 13px;
+  height: 13px;
 }
 
 .qty-box {
@@ -1719,6 +1789,7 @@ table.admin-table .actions {
   .search-box input,
   .select,
   .date-nav input,
+  .person-field input,
   .field input,
   .field select,
   .field textarea,
@@ -1730,7 +1801,8 @@ table.admin-table .actions {
   .step,
   .icon-btn,
   .nav a,
-  .subtabs a {
+  .subtabs a,
+  .manual-remove {
     touch-action: manipulation;
     -webkit-tap-highlight-color: transparent;
   }
@@ -1825,6 +1897,11 @@ table.admin-table .actions {
     flex-basis: 100%;
   }
 
+  .person-field {
+    flex-basis: 100%;
+    min-width: 0;
+  }
+
   .savebar {
     gap: 10px;
     padding: 10px 12px;
@@ -1891,6 +1968,10 @@ table.admin-table .actions {
 
 /* Móviles: nombre a toda la fila y los dos controles debajo */
 @media (max-width: 640px) {
+  .cat-subtotal {
+    display: none;
+  }
+
   .art-row {
     grid-template-columns: 1fr 1fr;
     gap: 8px 14px;

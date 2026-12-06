@@ -12,6 +12,7 @@ const state = {
   catalog: null,
   order: null,
   items: new Map(),
+  requestedBy: '',
   dirty: false,
   saving: false,
   dia: null,
@@ -189,8 +190,14 @@ async function loadPedido() {
     state.order = orders.orders[0] || null;
     state.items = new Map();
     for (const item of state.order?.items || []) {
-      state.items.set(item.articleId, { cajas: item.cajas || 0, unidades: item.unidades || 0 });
+      state.items.set(item.articleId, {
+        cajas: item.cajas || 0,
+        unidades: item.unidades || 0,
+        name: item.name,
+        custom: Boolean(item.custom),
+      });
     }
+    state.requestedBy = state.order?.requestedBy || nombreGuardado();
     state.dirty = false;
     renderPedido();
   } catch (error) {
@@ -216,12 +223,24 @@ function buildGroups() {
   const result = groups.filter((g) => g.articles.length);
   if (orphan.articles.length) result.unshift(orphan);
 
-  // Artículos que ya estaban en el pedido pero han desaparecido del catálogo
-  // (ocultos o eliminados): se mantienen visibles para poder ajustarlos.
+  // Artículos añadidos a mano y artículos que ya estaban en el pedido pero han
+  // desaparecido del catálogo (ocultos o eliminados).
   const catalogIds = new Set(articles.map((a) => a.id));
+  const manuales = [];
   const extras = [];
   for (const [id, item] of state.items) {
-    if (!catalogIds.has(id) && item.cajas + item.unidades > 0) {
+    if (catalogIds.has(id)) continue;
+    if (item.custom) {
+      manuales.push({
+        id,
+        name: item.name || 'Artículo añadido',
+        stockText: null,
+        categoryId: null,
+        custom: true,
+      });
+      continue;
+    }
+    if (item.cajas + item.unidades > 0) {
       const snapshot = state.order?.items?.find((i) => i.articleId === id);
       extras.push({
         id,
@@ -230,6 +249,14 @@ function buildGroups() {
         categoryId: null,
       });
     }
+  }
+  if (manuales.length) {
+    result.unshift({
+      id: '__manual',
+      name: 'Añadidos manualmente',
+      articles: manuales,
+      manual: true,
+    });
   }
   if (extras.length) {
     result.push({ id: '__extras', name: 'Otros (descatalogados)', articles: extras });
@@ -250,6 +277,7 @@ function renderPedido() {
         <p class="sub">Añade cajas o unidades a los artículos que necesites. Solo se guardarán los que tengan cantidad, manteniendo sus categorías.</p>
       </div>
       <div class="head-actions">
+        <button type="button" class="btn soft" data-action="nuevo-manual">${ui.icon('plus')} Añadir artículo</button>
         <a class="btn ghost" href="${printUrlDept()}" target="_blank" rel="noopener">${ui.icon('printer')} Imprimir</a>
       </div>
     </div>
@@ -259,6 +287,10 @@ function renderPedido() {
         <button type="button" class="icon-btn" data-action="prev-day" title="Día anterior" aria-label="Día anterior">${ui.icon('chevron-left')}</button>
         <input type="date" id="fecha" value="${state.date}" aria-label="Fecha del pedido">
         <button type="button" class="icon-btn" data-action="next-day" title="Día siguiente" aria-label="Día siguiente">${ui.icon('chevron-right')}</button>
+      </div>
+      <div class="person-field">
+        <label for="realizado-por">Realizado por</label>
+        <input id="realizado-por" name="realizadoPor" maxlength="80" value="${ui.esc(state.requestedBy)}" placeholder="Nombre de quien hace el pedido" autocomplete="name">
       </div>
       <div class="search-box">
         ${ui.icon('search')}
@@ -280,7 +312,7 @@ function renderPedido() {
            ${renderSavebar()}`
         : emptyHtml(
             'Sin artículos todavía',
-            'Este departamento aún no tiene artículos en el catálogo. El personal de economato puede añadirlos desde la sección Catálogo.',
+            'Puedes añadir artículos que no estén en la lista con el botón «Añadir artículo». El personal de economato también puede darlos de alta en el catálogo.',
           )
     }`;
 
@@ -290,7 +322,7 @@ function renderPedido() {
 }
 
 function renderCategoria(group) {
-  return `<section class="cat-block" data-cat="${ui.esc(group.id)}">
+  return `<section class="cat-block ${group.manual ? 'is-manual' : ''}" data-cat="${ui.esc(group.id)}">
     <div class="cat-head">
       <span class="cat-name">${ui.esc(group.name)}</span>
       <span class="cat-count">${group.articles.length}</span>
@@ -312,7 +344,14 @@ function renderArticulo(article, group) {
     <div class="art-main">
       <span class="art-name">${ui.esc(article.name)}</span>
       <div class="badges">
-        ${article.stockText ? `<span class="stock-badge">Stock teórico: <b>${ui.esc(article.stockText)}</b></span>` : ''}
+        ${
+          article.custom
+            ? `<span class="stock-badge manual-badge">Añadido manualmente</span>
+               <button type="button" class="manual-remove" data-action="quitar-manual" data-id="${ui.esc(article.id)}">${ui.icon('trash')} Quitar</button>`
+            : article.stockText
+              ? `<span class="stock-badge">Stock teórico: <b>${ui.esc(article.stockText)}</b></span>`
+              : ''
+        }
       </div>
     </div>
     ${qtyBox('cajas', 'Cajas', article, item.cajas)}
@@ -403,8 +442,14 @@ function updatePedidoTotals() {
 function setCantidad(id, field, value) {
   const item = state.items.get(id) || { cajas: 0, unidades: 0 };
   const next = { ...item, [field]: Math.max(0, Math.min(9999, Number(value) || 0)) };
-  if (next.cajas + next.unidades <= 0) state.items.delete(id);
-  else state.items.set(id, next);
+  if (next.cajas + next.unidades <= 0) {
+    // Los artículos manuales se conservan a cero hasta que se quitan con «Quitar»,
+    // para no perder el nombre al volver a aumentar la cantidad.
+    if (item.custom) state.items.set(id, next);
+    else state.items.delete(id);
+  } else {
+    state.items.set(id, next);
+  }
   state.dirty = true;
 }
 
@@ -426,11 +471,14 @@ function updateSaveState() {
 
 async function guardarPedido() {
   if (state.saving) return;
-  const items = [...state.items.entries()].map(([articleId, item]) => ({
-    articleId,
-    cajas: item.cajas,
-    unidades: item.unidades,
-  }));
+  const items = [...state.items.entries()].map(([articleId, item]) => {
+    const base = { articleId, cajas: item.cajas, unidades: item.unidades };
+    if (item.custom) {
+      base.custom = true;
+      base.name = item.name;
+    }
+    return base;
+  });
 
   if (!items.length && !state.order) {
     ui.toast('Añade alguna cantidad antes de guardar.', 'warn');
@@ -446,6 +494,14 @@ async function guardarPedido() {
     if (!ok) return;
   }
 
+  const requestedBy = state.requestedBy.trim();
+  if (items.length && !requestedBy) {
+    ui.toast('Escribe quién realiza el pedido antes de guardar.', 'warn');
+    document.getElementById('realizado-por')?.focus();
+    return;
+  }
+  state.requestedBy = requestedBy;
+
   state.saving = true;
   const button = viewEl.querySelector('[data-action="guardar"]');
   ui.setBusy(button, true);
@@ -453,22 +509,29 @@ async function guardarPedido() {
   try {
     const response = await api.put(
       `/api/pedidos/${encodeURIComponent(state.catalog.department.id)}/${state.date}`,
-      { items },
+      { items, requestedBy: state.requestedBy },
     );
     state.order = response.order;
     state.dirty = false;
     if (response.order) {
       state.items = new Map();
       for (const item of response.order.items) {
-        state.items.set(item.articleId, { cajas: item.cajas || 0, unidades: item.unidades || 0 });
+        state.items.set(item.articleId, {
+          cajas: item.cajas || 0,
+          unidades: item.unidades || 0,
+          name: item.name,
+          custom: Boolean(item.custom),
+        });
       }
       ui.toast(`Pedido guardado: ${response.order.items.length} artículos.`);
     } else {
       state.items = new Map();
       ui.toast('Pedido vaciado.');
     }
+    guardarNombre(state.requestedBy);
     updateSaveState();
     updatePedidoTotals();
+    limpiarManualesHuerfanos();
   } catch (error) {
     ui.toast(error.message, 'error');
   } finally {
@@ -488,11 +551,113 @@ async function vaciarPedido() {
 
   state.items.clear();
   state.dirty = true;
-  viewEl.querySelectorAll('[data-qty]').forEach((input) => {
-    input.value = '';
-  });
-  updatePedidoTotals();
+  renderPedido();
   updateSaveState();
+}
+
+/* ---------------------------------------------------------- artículos manuales */
+
+function nombreGuardado() {
+  try {
+    return localStorage.getItem(claveNombre()) || '';
+  } catch {
+    return '';
+  }
+}
+
+function guardarNombre(value) {
+  try {
+    localStorage.setItem(claveNombre(), value || '');
+  } catch {
+    /* almacenamiento no disponible */
+  }
+}
+
+function claveNombre() {
+  return `economato.realizadoPor.${state.user?.departmentId || 'general'}`;
+}
+
+function slugifyNombre(value) {
+  return String(value ?? '')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '')
+    .slice(0, 50);
+}
+
+function abrirModalManual() {
+  const body = `
+    <div class="field">
+      <label for="manual-name">Nombre del artículo</label>
+      <input id="manual-name" name="name" required maxlength="120" placeholder="Ej.: LECHE DE ALMENDRA 1 L">
+    </div>
+    <div class="field-row">
+      <div class="field">
+        <label for="manual-cajas">Cajas</label>
+        <input id="manual-cajas" name="cajas" type="number" min="0" max="9999" inputmode="numeric" value="0">
+      </div>
+      <div class="field">
+        <label for="manual-unidades">Unidades</label>
+        <input id="manual-unidades" name="unidades" type="number" min="0" max="9999" inputmode="numeric" value="0">
+      </div>
+    </div>
+    <p class="hint">Se añadirá a este pedido bajo «Añadidos manualmente» y aparecerá en la hoja de economato y en el resumen. No se crea en el catálogo.</p>`;
+
+  ui.openModal({
+    title: 'Añadir artículo no listado',
+    subtitle: state.catalog.department.name,
+    body,
+    confirmText: 'Añadir al pedido',
+    onSubmit: (formData) => {
+      const name = String(formData.get('name') || '').trim();
+      const cajas = Math.max(0, Number.parseInt(formData.get('cajas'), 10) || 0);
+      const unidades = Math.max(0, Number.parseInt(formData.get('unidades'), 10) || 0);
+      if (!name) throw new Error('Escribe el nombre del artículo.');
+      if (cajas + unidades <= 0) throw new Error('Indica al menos una caja o una unidad.');
+
+      const id = `manual-${slugifyNombre(name) || Date.now().toString(36)}`;
+      const existing = state.items.get(id);
+      if (existing) {
+        state.items.set(id, {
+          ...existing,
+          name,
+          custom: true,
+          cajas: existing.cajas + cajas,
+          unidades: existing.unidades + unidades,
+        });
+      } else {
+        state.items.set(id, { cajas, unidades, name, custom: true });
+      }
+      state.search = '';
+      state.dirty = true;
+      renderPedido();
+      updateSaveState();
+      requestAnimationFrame(() => {
+        viewEl.querySelector('.cat-block.is-manual')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      });
+      ui.toast('Artículo añadido al pedido.');
+    },
+  });
+}
+
+function quitarManual(id) {
+  if (!state.items.has(id)) return;
+  state.items.delete(id);
+  state.dirty = true;
+  renderPedido();
+  updateSaveState();
+  ui.toast('Artículo quitado del pedido.');
+}
+
+function limpiarManualesHuerfanos() {
+  viewEl.querySelectorAll('.art-row[data-id^="manual-"]').forEach((row) => {
+    if (!state.items.has(row.dataset.id)) row.remove();
+  });
+  const block = viewEl.querySelector('.cat-block.is-manual');
+  if (block && !block.querySelector('.art-row')) block.remove();
+  updatePedidoTotals();
 }
 
 function applySearch() {
@@ -649,7 +814,7 @@ function renderOrderCard(order) {
     <div class="order-head">
       <div>
         <h2>${ui.esc(order.departmentName)}</h2>
-        <p>${order.items.length} artículos · actualizado a las ${ui.fmtTime(order.updatedAt)}</p>
+        <p>${order.requestedBy ? `Realizado por <strong>${ui.esc(order.requestedBy)}</strong> · ` : ''}${order.items.length} artículos · actualizado a las ${ui.fmtTime(order.updatedAt)}</p>
       </div>
       <div class="spacer"></div>
       <a class="btn ghost sm" href="${printHref}" target="_blank" rel="noopener">${ui.icon('printer')} Imprimir</a>
@@ -1185,6 +1350,8 @@ function onViewClick(event) {
     if (action === 'next-day') return cambiarFecha(desplazarDia(state.date, 1));
     if (action === 'guardar') return guardarPedido();
     if (action === 'vaciar') return vaciarPedido();
+    if (action === 'nuevo-manual') return abrirModalManual();
+    if (action === 'quitar-manual') return quitarManual(target.dataset.id);
     if (action === 'step') {
       const { id, field, dir } = target.dataset;
       const current = state.items.get(id)?.[field] || 0;
@@ -1242,6 +1409,14 @@ function onViewInput(event) {
     setCantidad(id, field, value);
     if (String(value) !== target.value) target.value = value ? String(value) : '';
     updatePedidoTotals();
+    updateSaveState();
+    return;
+  }
+
+  if (target.id === 'realizado-por') {
+    state.requestedBy = target.value;
+    state.dirty = true;
+    guardarNombre(target.value);
     updateSaveState();
     return;
   }

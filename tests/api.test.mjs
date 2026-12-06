@@ -208,7 +208,37 @@ try {
   r = await req('PUT', '/api/admin/articulos/art-cafeteria-004', { active: true });
   check('volver a mostrar el artículo', r.status === 200 && r.data?.article?.active === true);
 
-  console.log('\n6. Administración');
+  console.log('\n6. Realizado por y artículos manuales');
+  r = await req('PUT', `/api/pedidos/desayunos/${HOY}`, {
+    requestedBy: 'Ana de Prueba',
+    items: [
+      { articleId: 'art-desayunos-005', cajas: 1, unidades: 0 },
+      { articleId: 'manual-leche-de-prueba', custom: true, name: 'LECHE DE PRUEBA', cajas: 2, unidades: 3 },
+    ],
+  });
+  check('guarda quién realiza el pedido', r.status === 200 && r.data?.order?.requestedBy === 'Ana de Prueba');
+  check('guarda el artículo manual', r.data?.order?.items?.some((i) => i.custom && i.name === 'LECHE DE PRUEBA'));
+  check(
+    'el artículo manual va en su categoría',
+    r.data?.order?.items?.find((i) => i.custom)?.category === 'Añadidos manualmente',
+  );
+  check('suma cajas y unidades del manual', r.data?.order?.totals?.cajas === 3 && r.data?.order?.totals?.unidades === 3);
+
+  r = await req('GET', `/api/pedidos?fecha=${HOY}`);
+  const pedidoDesayunos = r.data?.orders?.find((o) => o.departmentId === 'desayunos');
+  check('el día recibe a la persona', pedidoDesayunos?.requestedBy === 'Ana de Prueba');
+
+  r = await req('GET', `/imprimir?fecha=${HOY}&departamento=desayunos`);
+  check('la hoja muestra a quién realiza el pedido', r.text.includes('Realizado por:') && r.text.includes('Ana de Prueba'));
+  check('la hoja incluye el artículo manual', r.text.includes('LECHE DE PRUEBA') && r.text.includes('Añadidos manualmente'));
+
+  r = await req('GET', `/api/resumen?mes=${MES}`);
+  check('el resumen incluye el artículo manual', r.data?.articulos?.some((a) => a.name === 'LECHE DE PRUEBA'));
+
+  r = await req('PUT', `/api/pedidos/desayunos/${HOY}`, { items: [] });
+  check('limpiar el pedido de prueba', r.status === 200 && r.data?.order === null);
+
+  console.log('\n7. Administración');
   r = await req('GET', '/api/admin/catalogo?departamento=cafeteria');
   check('catálogo de administración', r.status === 200 && r.data?.articles?.length === 96);
 
@@ -274,7 +304,7 @@ try {
   r = await req('DELETE', '/api/admin/usuarios/user-economato');
   check('no se puede borrar el propio usuario', r.status === 400);
 
-  console.log('\n7. Vaciado y archivos estáticos');
+  console.log('\n8. Vaciado y archivos estáticos');
   r = await req('PUT', `/api/pedidos/wimbledon/${HOY}`, { items: [] });
   check('vaciar un pedido', r.status === 200 && r.data?.order === null);
   r = await req('GET', `/api/pedidos?fecha=${HOY}`);

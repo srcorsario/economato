@@ -135,4 +135,13 @@ export function entero(value, { min = 0, max = 9999 } = {}) {
   return Math.min(max, Math.max(min, n));
 }
 
+export function slugify(value) {
+  return String(value ?? '')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '');
+}
+
 export const collator = new Intl.Collator('es', { sensitivity: 'base', numeric: true });
