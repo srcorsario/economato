@@ -153,6 +153,7 @@ try {
   check('la hoja incluye el artículo pedido', r.text.includes('AGUA SIN GAS CRISTAL 0,5L.'));
   check('la hoja incluye la columna SERVIDO', r.text.includes('Servido'));
   check('la hoja incluye los totales', r.text.includes('cajas'));
+  check('la hoja de economato no muestra el stock teórico', !r.text.includes('Stock teórico'));
   check('la cabecera se repite en todas las páginas', r.text.includes('doc-head-row'));
 
   r = await req('GET', `/imprimir?fecha=${HOY}&departamento=wimbledon`);
@@ -195,6 +196,7 @@ try {
   r = await req('GET', `/imprimir/resumen?mes=${MES}`);
   check('resumen imprimible', r.status === 200 && r.text.includes('RESUMEN MENSUAL'));
   check('el resumen imprime una tabla por departamento', r.text.includes('dept-block'));
+  check('el resumen no muestra el stock teórico', !r.text.includes('Stock teórico'));
 
   console.log('\n5. Artículos ocultos');
   r = await req('PUT', '/api/admin/articulos/art-cafeteria-004', { active: false });

@@ -103,8 +103,8 @@ node herramientas/resetear-password.mjs economato nuevaContraseña
 4. Pulsar **Guardar pedido**.
 
 Solo se almacenan las líneas con cantidad. Si más adelante se pone una cantidad a cero, el artículo
-desaparece del pedido al guardar. La hoja impresa incluye el **stock teórico** de cada artículo como
-referencia.
+desaparece del pedido al guardar. El **stock teórico** se muestra únicamente en la pantalla del
+departamento, como orientación para decidir la cantidad; no se imprime en la hoja de economato.
 
 ### Uso en tablet
 
@@ -139,8 +139,8 @@ La hoja de pedido se genera en formato **A4** pensado para imprimir:
   **se repite en cada página**;
 - las categorías se mantienen como filas de sección;
 - solo aparecen los artículos con cantidad;
-- columnas `Producto`, `Stock teórico`, `Cajas`, `Uds` y `Servido` (esta última en blanco para
-  anotar a mano lo servido);
+- columnas `Producto`, `Cajas`, `Uds` y `Servido` (esta última en blanco para anotar a mano lo
+  servido); el stock teórico no se imprime, queda solo en la pantalla del departamento;
 - botón **Imprimir** que abre directamente el diálogo de impresión del navegador.
 
 El resumen mensual también se imprime en A4, con una tabla por departamento; el nombre del
@@ -291,7 +291,7 @@ node tests/api.test.mjs
 
 (o `npm test`, si la política de PowerShell lo permite).
 
-Arranca un servidor aislado con un directorio temporal y un puerto aleatorio, ejecuta 67
+Arranca un servidor aislado con un directorio temporal y un puerto aleatorio, ejecuta 69
 comprobaciones (login, permisos, guardado, impresión, resumen, CSV, catálogo, usuarios y estáticos)
 y lo apaga al terminar.
 

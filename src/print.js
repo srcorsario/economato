@@ -85,10 +85,8 @@ function printStyles() {
     table.tabla td { border: 1px solid var(--line); padding: 4.6px 6px; font-size: 9.4pt; vertical-align: middle; }
     table.tabla tr { break-inside: avoid; }
     .col-num { width: 13mm; text-align: center !important; }
-    .col-stock { width: 27mm; }
     .col-serv { width: 26mm; }
     td.num { text-align: center; font-variant-numeric: tabular-nums; }
-    td.stock { color: #4b544e; font-size: 8.4pt; }
     tr.cat td {
       background: var(--cat); font-weight: 700; font-size: 8.6pt; letter-spacing: .09em;
       text-transform: uppercase; padding: 5px 6px;
@@ -183,13 +181,12 @@ function hojaDepartamento(dept, order, fecha, primera) {
   const filas = groups
     .map((group) => {
       const cabecera = group.category
-        ? `<tr class="cat"><td colspan="5">${esc(group.category)}</td></tr>`
+        ? `<tr class="cat"><td colspan="4">${esc(group.category)}</td></tr>`
         : '';
       const items = group.items
         .map(
           (item) => `<tr>
             <td>${esc(item.name)}</td>
-            <td class="stock">${esc(item.stockText || '—')}</td>
             <td class="num">${item.cajas || '—'}</td>
             <td class="num">${item.unidades || '—'}</td>
             <td></td>
@@ -204,7 +201,7 @@ function hojaDepartamento(dept, order, fecha, primera) {
     <table class="tabla">
       <thead>
         <tr class="doc-head-row">
-          <th colspan="5">
+          <th colspan="4">
             <div class="doc-head">
               <div class="brand">
                 <div class="brand-mark">E</div>
@@ -227,7 +224,6 @@ function hojaDepartamento(dept, order, fecha, primera) {
         </tr>
         <tr class="cols">
           <th>Producto</th>
-          <th class="col-stock">Stock teórico</th>
           <th class="col-num">Cajas</th>
           <th class="col-num">Uds</th>
           <th class="col-serv">Servido</th>
@@ -322,18 +318,17 @@ export function renderResumenHoja({ user, mes, departamento }) {
         (bloque) => `<div class="dept-block">
           <table class="tabla">
             <thead>
-              <tr class="run-row"><th colspan="5">${esc(bloque.name)} · ${esc(formatMesLargo(mes))}</th></tr>
-              <tr><th>Producto</th><th class="col-stock">Stock teórico</th><th class="col-num">Cajas</th><th class="col-num">Uds</th><th class="col-num">Veces</th></tr>
+              <tr class="run-row"><th colspan="4">${esc(bloque.name)} · ${esc(formatMesLargo(mes))}</th></tr>
+              <tr><th>Producto</th><th class="col-num">Cajas</th><th class="col-num">Uds</th><th class="col-num">Veces</th></tr>
             </thead>
             <tbody>
               ${bloque.categorias
                 .map(
                   (categoria) =>
-                    `<tr class="sub"><td colspan="5">${esc(categoria.name || 'General')}</td></tr>${categoria.items
+                    `<tr class="sub"><td colspan="4">${esc(categoria.name || 'General')}</td></tr>${categoria.items
                       .map(
                         (a) => `<tr>
                           <td>${esc(a.name)}</td>
-                          <td class="stock">${esc(a.stockText || '—')}</td>
                           <td class="num">${a.cajas || '—'}</td>
                           <td class="num">${a.unidades || '—'}</td>
                           <td class="num">${a.pedidos}</td>

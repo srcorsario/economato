@@ -656,17 +656,16 @@ function renderOrderCard(order) {
     </div>
     <table class="mini-table">
       <thead>
-        <tr><th>Producto</th><th class="stock-col">Stock teórico</th><th class="num">Cajas</th><th class="num">Uds</th></tr>
+        <tr><th>Producto</th><th class="num">Cajas</th><th class="num">Uds</th></tr>
       </thead>
       <tbody>
         ${groups
           .map(
             (group) =>
-              `${group.category ? `<tr class="cat-row"><td colspan="4">${ui.esc(group.category)}</td></tr>` : ''}${group.items
+              `${group.category ? `<tr class="cat-row"><td colspan="3">${ui.esc(group.category)}</td></tr>` : ''}${group.items
                 .map(
                   (item) => `<tr>
                     <td>${ui.esc(item.name)}</td>
-                    <td class="stock">${ui.esc(item.stockText || '—')}</td>
                     <td class="num">${item.cajas || '—'}</td>
                     <td class="num">${item.unidades || '—'}</td>
                   </tr>`,
@@ -726,15 +725,14 @@ function renderResumen() {
         if (article.departmentId !== deptActual) {
           deptActual = article.departmentId;
           catActual = undefined;
-          extra += `<tr class="group-row"><td colspan="5">${ui.esc(article.departmentName)}</td></tr>`;
+          extra += `<tr class="group-row"><td colspan="4">${ui.esc(article.departmentName)}</td></tr>`;
         }
         if (article.category !== catActual) {
           catActual = article.category;
-          extra += `<tr class="sub-row"><td colspan="5">${ui.esc(article.category || 'General')}</td></tr>`;
+          extra += `<tr class="sub-row"><td colspan="4">${ui.esc(article.category || 'General')}</td></tr>`;
         }
         return `${extra}<tr>
           <td>${ui.esc(article.name)}</td>
-          <td class="stock-col">${ui.esc(article.stockText || '—')}</td>
           <td class="num">${ui.fmtInt(article.cajas)}</td>
           <td class="num">${ui.fmtInt(article.unidades)}</td>
           <td class="num">${article.pedidos}</td>
@@ -743,7 +741,7 @@ function renderResumen() {
       .join('');
     detalle = `<div class="panel table-wrap">
       <table class="data">
-        <thead><tr><th>Producto</th><th>Stock teórico</th><th class="num">Cajas</th><th class="num">Uds</th><th class="num">Veces</th></tr></thead>
+        <thead><tr><th>Producto</th><th class="num">Cajas</th><th class="num">Uds</th><th class="num">Veces</th></tr></thead>
         <tbody>${rows}</tbody>
       </table>
     </div>`;

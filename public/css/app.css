@@ -872,12 +872,6 @@ select.select:focus {
   width: 74px;
 }
 
-.mini-table .stock {
-  color: var(--muted);
-  font-size: 12.5px;
-  width: 140px;
-}
-
 .mini-table tr.cat-row td {
   background: var(--surface-2);
   font-size: 10.5px;
@@ -1032,12 +1026,6 @@ table.data .num {
   font-variant-numeric: tabular-nums;
   font-weight: 600;
   color: var(--brand);
-  white-space: nowrap;
-}
-
-table.data .stock-col {
-  color: var(--muted);
-  font-size: 12.5px;
   white-space: nowrap;
 }
 
@@ -1871,11 +1859,6 @@ table.admin-table .actions {
 
   .order-head .btn {
     margin-left: auto;
-  }
-
-  .mini-table .stock,
-  .mini-table th.stock-col {
-    display: none;
   }
 
   .mini-table td,
