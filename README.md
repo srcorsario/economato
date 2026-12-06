@@ -18,7 +18,7 @@ El Excel original no se modifica: se utilizó únicamente para generar el catál
 
 ## Capturas
 
-![Pedido de un departamento](docs/pedido.png)
+![Pedido desde una tablet](docs/tablet.png)
 
 ![Pedidos del día en economato](docs/dia.png)
 
@@ -105,6 +105,21 @@ node herramientas/resetear-password.mjs economato nuevaContraseña
 Solo se almacenan las líneas con cantidad. Si más adelante se pone una cantidad a cero, el artículo
 desaparece del pedido al guardar. La hoja impresa incluye el **stock teórico** de cada artículo como
 referencia.
+
+### Uso en tablet
+
+La pantalla de pedido está preparada para hacerse desde una tablet:
+
+- botones `−` / `+` de 40 px y 44 px de alto, pensados para el dedo;
+- campos de cantidad de 17 px, para que iOS no haga zoom al tocarlos;
+- al tocar una cantidad se selecciona, de modo que se puede escribir encima directamente;
+- barra **Guardar pedido** fija abajo, siempre accesible;
+- navegación, buscador y selector de fecha adaptados a pantallas táctiles;
+- en horizontal la cabecera se compacta para dejar más sitio a la lista;
+- icono e instalación como acceso directo (Safari: *Compartir → Añadir a pantalla de inicio*).
+
+La tablet solo muestra el pedido de su departamento. Economato trabaja desde el ordenador con las
+vistas **Día**, **Resumen** y **Catálogo**, que mantienen el diseño de escritorio.
 
 ### Economato
 
@@ -246,6 +261,7 @@ economato-app/
 ├── public/
 │   ├── index.html             Aplicación (SPA)
 │   ├── login.html
+│   ├── manifest.webmanifest   Icono e instalación en tablet
 │   ├── css/app.css
 │   └── js/                    app, api, ui, login y print
 ├── data/seed.json             Catálogo inicial (612 artículos)
@@ -267,7 +283,7 @@ node tests/api.test.mjs
 
 (o `npm test`, si la política de PowerShell lo permite).
 
-Arranca un servidor aislado con un directorio temporal y un puerto aleatorio, ejecuta 63
+Arranca un servidor aislado con un directorio temporal y un puerto aleatorio, ejecuta 65
 comprobaciones (login, permisos, guardado, impresión, resumen, CSV, catálogo, usuarios y estáticos)
 y lo apaga al terminar.
 

@@ -292,6 +292,15 @@ try {
   r = await req('GET', '/js/app.js', undefined, { json: false });
   check('JavaScript servido', r.status === 200 && (r.headers.get('content-type') || '').includes('javascript'));
 
+  r = await req('GET', '/manifest.webmanifest', undefined, { json: false });
+  check(
+    'manifest de instalación servido',
+    r.status === 200 && (r.headers.get('content-type') || '').includes('manifest'),
+  );
+
+  r = await req('GET', '/icon-192.png', undefined, { json: false });
+  check('icono de la aplicación servido', r.status === 200 && (r.headers.get('content-type') || '').includes('image/png'));
+
   r = await req('GET', '/../server.js', undefined, { json: false });
   check('no se puede salir del directorio público', r.status === 404 || r.status === 403);
 

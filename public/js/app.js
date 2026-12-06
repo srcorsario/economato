@@ -97,6 +97,10 @@ function renderShell() {
   viewEl.addEventListener('click', onViewClick);
   viewEl.addEventListener('input', onViewInput);
   viewEl.addEventListener('change', onViewChange);
+  viewEl.addEventListener('focusin', (event) => {
+    // En tablet, al tocar una cantidad se selecciona para poder escribir encima.
+    if (event.target.matches('[data-qty]')) event.target.select();
+  });
 
   document.getElementById('btn-logout').addEventListener('click', logout);
 

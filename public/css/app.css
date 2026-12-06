@@ -1682,7 +1682,106 @@ table.admin-table .actions {
   }
 }
 
-@media (max-width: 820px) {
+/* --------------------------------------------------------- táctil / tablet */
+
+/*
+ * Los pedidos se preparan desde una tablet: botones y campos más grandes,
+ * y campos de 16 px para que iOS no haga zoom al enfocar.
+ */
+@media (pointer: coarse) {
+  .btn {
+    min-height: 46px;
+  }
+
+  .btn.sm {
+    min-height: 40px;
+  }
+
+  .icon-btn {
+    width: 42px;
+    height: 42px;
+  }
+
+  .nav a {
+    padding: 9px 15px;
+  }
+
+  .step {
+    width: 40px;
+    font-size: 20px;
+  }
+
+  .stepper {
+    height: 44px;
+  }
+
+  .qty-input {
+    width: 48px;
+    font-size: 17px;
+  }
+
+  .qty-label {
+    font-size: 10.5px;
+  }
+
+  .art-name {
+    font-size: 15px;
+  }
+
+  .search-box input,
+  .select,
+  .date-nav input,
+  .field input,
+  .field select,
+  .field textarea,
+  .login-card .field input {
+    font-size: 16px;
+  }
+
+  .btn,
+  .step,
+  .icon-btn,
+  .nav a,
+  .subtabs a {
+    touch-action: manipulation;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  .view {
+    padding-top: 18px;
+  }
+
+  /* Al enfocar una cantidad, el navegador la deja por encima de la barra fija */
+  .art-row,
+  .qty-input {
+    scroll-margin-bottom: 150px;
+  }
+}
+
+/* Tablets en horizontal: más sitio para la lista */
+@media (pointer: coarse) and (max-height: 820px) {
+  .page-head {
+    margin-bottom: 12px;
+  }
+
+  .page-head .sub {
+    display: none;
+  }
+
+  .page-head h1 {
+    font-size: 24px;
+  }
+}
+
+@media (pointer: coarse) and (min-width: 641px) {
+  .art-row {
+    grid-template-columns: minmax(0, 1fr) 132px 132px;
+    padding-top: 11px;
+    padding-bottom: 11px;
+  }
+}
+
+@media (max-width: 700px) {
   .toast-root {
     top: 116px;
     right: 12px;
@@ -1736,36 +1835,6 @@ table.admin-table .actions {
   .search-box {
     max-width: none;
     flex-basis: 100%;
-  }
-
-  .art-row {
-    grid-template-columns: 1fr 1fr;
-    gap: 8px 14px;
-    padding: 11px 14px;
-  }
-
-  .art-main {
-    grid-column: 1 / -1;
-  }
-
-  .qty-box {
-    flex-direction: column;
-    align-items: stretch;
-    gap: 4px;
-  }
-
-  .qty-label {
-    width: auto;
-    text-align: left;
-  }
-
-  .stepper {
-    flex: none;
-    width: 100%;
-  }
-
-  .qty-input {
-    flex: 1;
   }
 
   .savebar {
@@ -1837,6 +1906,31 @@ table.admin-table .actions {
   }
 }
 
+/* Móviles: nombre a toda la fila y los dos controles debajo */
+@media (max-width: 640px) {
+  .art-row {
+    grid-template-columns: 1fr 1fr;
+    gap: 8px 14px;
+    padding: 11px 14px;
+  }
+
+  .art-main {
+    grid-column: 1 / -1;
+  }
+
+  .qty-label {
+    text-align: left;
+  }
+
+  .stepper {
+    width: 100%;
+  }
+
+  .qty-input {
+    flex: 1;
+  }
+}
+
 @media (max-width: 520px) {
   .stat-grid {
     grid-template-columns: 1fr 1fr;
@@ -1870,5 +1964,16 @@ table.admin-table .actions {
 
   .chip b {
     font-size: 13px;
+  }
+}
+
+/* Márgenes seguros en tablets con indicador de inicio (iPad) */
+@supports (padding: env(safe-area-inset-bottom)) {
+  .view {
+    padding-bottom: calc(130px + env(safe-area-inset-bottom));
+  }
+
+  .savebar {
+    bottom: max(14px, env(safe-area-inset-bottom));
   }
 }
