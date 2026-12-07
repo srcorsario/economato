@@ -4,7 +4,13 @@
  * Lee y escribe JSON en un repositorio privado mediante la API de GitHub.
  * El token se guarda solo en el navegador (localStorage), nunca en el repositorio.
  */
-import { agruparPorNombre, migrarCatalogo, normalizarNombre } from './catalogo.js';
+import {
+  agruparPorNombre,
+  gruposNombresSimilares,
+  migrarCatalogo,
+  normalizarNombre,
+  sincronizarFormatos,
+} from './catalogo.js';
 
 const API_ROOT = 'https://api.github.com';
 const CONFIG_KEY = 'economato.github.config';
@@ -710,6 +716,34 @@ export async function borrarCategoria(id) {
     }
     return true;
   }, 'Borrar categoría');
+}
+
+export async function getNombresAdmin() {
+  const user = await requireUser();
+  if (user.role !== 'admin') throw new GhError(403, 'No tienes permiso.');
+  const catalog = await ensureCatalog();
+  return gruposNombresSimilares(catalog);
+}
+
+export async function unificarNombres(ids, name) {
+  const user = await requireUser();
+  if (user.role !== 'admin') throw new GhError(403, 'No tienes permiso.');
+  const nombre = texto(name, 120);
+  if (!nombre) throw new GhError(400, 'Escribe el nombre unificado.');
+  const selected = new Set((Array.isArray(ids) ? ids : []).map(String));
+  if (!selected.size) throw new GhError(400, 'Selecciona al menos un artículo.');
+
+  return mutateCatalog((catalog) => {
+    let count = 0;
+    for (const article of catalog.articles) {
+      if (!selected.has(article.id)) continue;
+      article.name = nombre;
+      count += 1;
+    }
+    if (!count) throw new GhError(404, 'No se han encontrado los artículos.');
+    sincronizarFormatos(catalog);
+    return { ok: true, count };
+  }, 'Unificar nombres');
 }
 
 /* ------------------------------------------------------------------ usuarios */

@@ -63,6 +63,13 @@ async function dispatch(method, path, body) {
     return store.getAdminCatalog(url.searchParams.get('departamento'));
   }
 
+  if (p === '/api/admin/nombres' && method === 'GET') {
+    return store.getNombresAdmin();
+  }
+  if (p === '/api/admin/unificar-nombres' && method === 'POST') {
+    return store.unificarNombres(body.ids, body.name);
+  }
+
   if (p === '/api/admin/articulos' && method === 'POST') {
     const article = await store.crearArticulo(body);
     return { article };

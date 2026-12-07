@@ -13,7 +13,7 @@ import {
 } from './auth.js';
 import { collator, entero, HttpError, isValidDate, json, slugify, texto, todayMadrid } from './util.js';
 import { resumenMensual } from './resumen.js';
-import { agruparPorNombre, enriquecerPedido, normalizarNombre } from './catalogo.js';
+import { agruparPorNombre, enriquecerPedido, gruposNombresSimilares, normalizarNombre, sincronizarFormatos } from './catalogo.js';
 
 const loginAttempts = new Map();
 const MAX_ATTEMPTS = 8;
@@ -441,6 +441,32 @@ function handleAdminCatalogo(req, res, url) {
   json(res, 200, { department, departments: state.departments, categories, articles });
 }
 
+function handleAdminNombres(req, res) {
+  requireAdmin(req);
+  json(res, 200, gruposNombresSimilares(getState()));
+}
+
+async function handleUnificarNombres(req, res) {
+  requireAdmin(req);
+  const body = await readJson(req);
+  const name = texto(body.name, 120);
+  if (!name) throw new HttpError(400, 'Escribe el nombre unificado.');
+  const ids = new Set((Array.isArray(body.ids) ? body.ids : []).map(String));
+  if (!ids.size) throw new HttpError(400, 'Selecciona al menos un artículo.');
+
+  const state = getState();
+  let count = 0;
+  for (const article of state.articles) {
+    if (!ids.has(article.id)) continue;
+    article.name = name;
+    count += 1;
+  }
+  if (!count) throw new HttpError(404, 'No se han encontrado los artículos.');
+  const formatos = sincronizarFormatos(state);
+  persist();
+  json(res, 200, { ok: true, count, formatos });
+}
+
 async function handleCrearArticulo(req, res) {
   requireAdmin(req);
   const body = await readJson(req);
@@ -706,6 +732,10 @@ export async function handleApi(req, res, url) {
     }
 
     if (pathname === '/api/admin/catalogo' && method === 'GET') return handleAdminCatalogo(req, res, url);
+    if (pathname === '/api/admin/nombres' && method === 'GET') return handleAdminNombres(req, res);
+    if (pathname === '/api/admin/unificar-nombres' && method === 'POST') {
+      return await handleUnificarNombres(req, res);
+    }
     if (pathname === '/api/admin/articulos' && method === 'POST') return await handleCrearArticulo(req, res);
 
     match = pathname.match(/^\/api\/admin\/articulos\/([^/]+)$/);

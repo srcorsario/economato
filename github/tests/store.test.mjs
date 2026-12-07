@@ -119,8 +119,23 @@ try {
   );
 
   const adminCafeteria = await store.getAdminCatalog('cafeteria');
-  const aquariusCafeteria = adminCafeteria.articles.find((a) => a.name === 'AQUARIUS NARANJA');
+  const aquariusCafeteria = adminCafeteria.articles.find((a) => a.name === 'AQUARIUS NARANJA 30CL');
   check('formatos copiados desde Roland Garros', aquariusCafeteria?.unidadesPorCaja === 24);
+
+  const namesAdmin = await store.getNombresAdmin();
+  check('grupos de nombres parecidos', Array.isArray(namesAdmin.groups) && namesAdmin.groups.length > 0);
+  const nameGroup = namesAdmin.groups[0];
+  const renameResult = await store.unificarNombres(
+    nameGroup.articles.map((a) => a.id),
+    'NOMBRE UNIFICADO PRUEBA',
+  );
+  check(
+    'unificar nombres manualmente',
+    renameResult.count === nameGroup.articles.length &&
+      (await store.getAdminCatalog(nameGroup.articles[0].departmentId)).articles.some(
+        (a) => a.name === 'NOMBRE UNIFICADO PRUEBA',
+      ),
+  );
 
   const rolandSaved = await store.saveOrder('roland-garros', '2026-12-07', {
     requestedBy: 'Prueba suma',

@@ -2142,3 +2142,37 @@ table.admin-table .actions {
   margin-top: 2px;
 }
 
+
+/* ---------------------------------------------------------------- unificar nombres */
+
+.unify-note {
+  padding: 14px 16px;
+  margin-bottom: 16px;
+  border-left: 3px solid var(--accent);
+  background: #f7faf6;
+}
+
+.unify-note strong { color: var(--brand); }
+
+.unify-note p {
+  margin: 6px 0 0;
+  color: var(--muted);
+  font-size: 12.5px;
+  line-height: 1.5;
+}
+
+.unify-group { padding: 16px; margin-bottom: 16px; }
+
+.unify-head {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  justify-content: space-between;
+  margin-bottom: 12px;
+}
+
+.unify-head h3 { margin: 0; font-size: 15px; }
+.unify-head p { margin: 4px 0 0; font-size: 12px; color: var(--muted); }
+.unify-group .field { margin-bottom: 12px; }
+.unify-group .btn { margin-top: 12px; }
+.unify-check { width: 18px; height: 18px; accent-color: var(--accent); cursor: pointer; }

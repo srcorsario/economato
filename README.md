@@ -289,6 +289,22 @@ En **Roland Garros**, los productos repetidos en varios almacenes (por ejemplo �
 stock» y «Mini almacén ascensor») se suman automáticamente: aunque se pidan en filas distintas, en
 economato, la impresión, el resumen y el CSV aparecen como una sola línea con el total.
 
+### Unificar nombres
+
+En **Catálogo → Unificar** hay una herramienta temporal que propone grupos de artículos con nombres
+parecidos. Para cada grupo:
+
+1. Desmarca los artículos que no sean el mismo producto.
+2. Escribe el nombre definitivo.
+3. Pulsa **Aplicar nombre a los seleccionados**.
+
+Al aplicar se vuelven a copiar los formatos de Roland Garros para los nombres afectados. Los pedidos
+ya guardados conservan el nombre con el que se hicieron; los nuevos usan el nombre unificado.
+
+También se aplican una vez correcciones muy claras de ortografía o formato (`STELA ARTOIS`,
+`LECHE DE ALMENDRAS`, `TONICA SWEEPES`, `VASOS CARTON 0,50`…). Las dudas se dejan para la pestaña
+**Unificar**.
+
 Ocultar un artículo lo retira del catálogo sin borrarlo. Si ya formaba parte de un pedido guardado,
 ese pedido lo conserva y el departamento lo sigue viendo en el grupo **«Otros (descatalogados)»**
 hasta que lo retire.
@@ -425,7 +441,7 @@ Modo local (servidor aislado, 78 comprobaciones):
 node tests/api.test.mjs
 ```
 
-Modo GitHub (API simulada, 32 comprobaciones):
+Modo GitHub (API simulada, 34 comprobaciones):
 
 ```bash
 node github/tests/store.test.mjs

@@ -24,6 +24,7 @@ const state = {
   adminDept: null,
   adminData: null,
   adminUsers: null,
+  adminNombres: null,
   adminSearch: '',
 };
 
@@ -1101,6 +1102,7 @@ function renderResumen() {
 const ADMIN_TABS = [
   ['articulos', 'Artículos'],
   ['categorias', 'Categorías'],
+  ['nombres', 'Unificar'],
   ['usuarios', 'Usuarios'],
 ];
 
@@ -1115,6 +1117,8 @@ async function loadAdmin(tab) {
   try {
     if (activeTab === 'usuarios') {
       state.adminUsers = await api.get('/api/admin/usuarios');
+    } else if (activeTab === 'nombres') {
+      state.adminNombres = await api.get('/api/admin/nombres');
     } else {
       state.adminData = await api.get(
         `/api/admin/catalogo?departamento=${encodeURIComponent(state.adminDept)}`,
@@ -1131,6 +1135,7 @@ async function loadAdmin(tab) {
 
 function renderAdmin() {
   const isUsers = state.adminTab === 'usuarios';
+  const isNombres = state.adminTab === 'nombres';
   const department = state.adminData?.department;
 
   viewEl.innerHTML = `
@@ -1152,7 +1157,9 @@ function renderAdmin() {
     ${
       isUsers
         ? renderAdminUsuarios()
-        : renderAdminCatalogo(department)
+        : isNombres
+          ? renderAdminNombres()
+          : renderAdminCatalogo(department)
     }`;
 }
 
@@ -1260,6 +1267,97 @@ function renderAdminCatalogo(department) {
         <tbody>${rows}</tbody>
       </table>
     </div>`;
+}
+
+function formatoArticuloTexto(article) {
+  const modo = article.modoPedido || 'ambos';
+  const partes = [];
+  if (article.unidadesPorCaja) partes.push(`Caja ${article.unidadesPorCaja} uds`);
+  if (article.unidadesPorPaquete) partes.push(`Paquete ${article.unidadesPorPaquete} uds`);
+  if (modo === 'unidades') partes.push('Solo unidades');
+  else if (modo === 'paquetes') partes.push('Solo paquetes');
+  else if (modo === 'cajas') partes.push('Solo cajas');
+  return partes.length ? partes.join(' · ') : '—';
+}
+
+function renderAdminNombres() {
+  const data = state.adminNombres;
+  if (!data) return emptyHtml('Cargando…', 'Leyendo nombres del catálogo.');
+
+  const groups = data.groups || [];
+  const intro = `<div class="panel unify-note">
+    <strong>Herramienta temporal para unificar nombres.</strong>
+    <p>Revisa cada grupo: marca solo los artículos que sean el mismo producto, escribe el nombre definitivo y aplica.
+    Si un artículo no aparece en ningún grupo, cámbialo desde <b>Artículos</b>. Los formatos se vuelven a tomar de Roland Garros al aplicar.</p>
+  </div>`;
+
+  if (!groups.length) {
+    return `${intro}${emptyHtml('Sin coincidencias pendientes', 'No se han encontrado nombres parecidos que necesiten revisión.')}`;
+  }
+
+  const cards = groups
+    .map(
+      (group, index) => `<section class="panel unify-group" data-group="${index}">
+        <div class="unify-head">
+          <div>
+            <h3>${group.articles.length} artículos con nombres parecidos</h3>
+            <p>Desmarca los que no sean el mismo producto.</p>
+          </div>
+          <span class="badge">${ui.esc(group.articles[0]?.departmentName || '')}…</span>
+        </div>
+        <div class="field">
+          <label for="unify-name-${index}">Nombre unificado</label>
+          <input id="unify-name-${index}" class="unify-name" maxlength="120" value="${ui.esc(group.suggestedName)}">
+        </div>
+        <div class="table-wrap">
+          <table class="admin-table">
+            <thead><tr><th style="width:34px"></th><th>Departamento</th><th>Categoría</th><th>Nombre actual</th><th>Formato</th></tr></thead>
+            <tbody>
+              ${group.articles
+                .map(
+                  (article) => `<tr>
+                    <td><input type="checkbox" class="unify-check" data-id="${ui.esc(article.id)}" checked aria-label="Incluir ${ui.esc(article.name)}"></td>
+                    <td>${ui.esc(article.departmentName)}</td>
+                    <td>${ui.esc(article.categoryName || 'General')}</td>
+                    <td>${ui.esc(article.name)}</td>
+                    <td>${ui.esc(formatoArticuloTexto(article))}</td>
+                  </tr>`,
+                )
+                .join('')}
+            </tbody>
+          </table>
+        </div>
+        <button type="button" class="btn" data-action="unificar-grupo" data-group="${index}">Aplicar nombre a los seleccionados</button>
+      </section>`,
+    )
+    .join('');
+
+  return `${intro}${cards}`;
+}
+
+async function unificarGrupo(target) {
+  const card = target.closest('.unify-group');
+  if (!card) return;
+  const input = card.querySelector('.unify-name');
+  const name = String(input?.value || '').trim();
+  const ids = [...card.querySelectorAll('.unify-check:checked')].map((el) => el.dataset.id);
+  if (!name) return ui.toast('Escribe el nombre unificado.', 'error');
+  if (!ids.length) return ui.toast('Selecciona al menos un artículo.', 'error');
+  const ok = await ui.confirmDialog({
+    title: 'Unificar nombres',
+    message: `Se cambiará el nombre de <b>${ids.length}</b> artículos a «${ui.esc(name)}». Los pedidos ya guardados no cambian.`,
+    confirmText: 'Aplicar nombre',
+  });
+  if (!ok) return;
+  target.disabled = true;
+  try {
+    const result = await api.post('/api/admin/unificar-nombres', { ids, name });
+    ui.toast(`${result.count} artículos unificados como «${name}».`);
+    await loadAdmin('nombres');
+  } catch (error) {
+    target.disabled = false;
+    ui.toast(error.message, 'error');
+  }
 }
 
 function renderAdminUsuarios() {
@@ -1535,6 +1633,7 @@ function onViewClick(event) {
 
   if (state.view === 'admin') {
     if (action === 'nuevo-articulo') return abrirModalArticulo(null);
+    if (action === 'unificar-grupo') return unificarGrupo(target);
     if (action === 'editar-articulo') {
       const article = state.adminData.articles.find((a) => a.id === target.dataset.id);
       if (article) abrirModalArticulo(article);
