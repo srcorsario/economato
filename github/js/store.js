@@ -746,6 +746,27 @@ export async function unificarNombres(ids, name) {
   }, 'Unificar nombres');
 }
 
+export async function mantenerVariantes(signature) {
+  const user = await requireUser();
+  if (user.role !== 'admin') throw new GhError(403, 'No tienes permiso.');
+  const firma = texto(signature, 2000);
+  if (!firma) throw new GhError(400, 'No se ha identificado el grupo.');
+  return mutateCatalog((catalog) => {
+    if (!Array.isArray(catalog.nombresVariantes)) catalog.nombresVariantes = [];
+    if (!catalog.nombresVariantes.includes(firma)) catalog.nombresVariantes.push(firma);
+    return { ok: true, variantesMantenidas: catalog.nombresVariantes.length };
+  }, 'Mantener variantes de nombre');
+}
+
+export async function restaurarVariantes() {
+  const user = await requireUser();
+  if (user.role !== 'admin') throw new GhError(403, 'No tienes permiso.');
+  return mutateCatalog((catalog) => {
+    catalog.nombresVariantes = [];
+    return { ok: true, variantesMantenidas: 0 };
+  }, 'Restaurar variantes de nombre');
+}
+
 /* ------------------------------------------------------------------ usuarios */
 
 export async function getUsersAdmin() {

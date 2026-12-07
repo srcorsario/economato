@@ -467,6 +467,26 @@ async function handleUnificarNombres(req, res) {
   json(res, 200, { ok: true, count, formatos });
 }
 
+async function handleMantenerVariantes(req, res) {
+  requireAdmin(req);
+  const body = await readJson(req);
+  const signature = texto(body.signature, 2000);
+  if (!signature) throw new HttpError(400, 'No se ha identificado el grupo.');
+  const state = getState();
+  if (!Array.isArray(state.nombresVariantes)) state.nombresVariantes = [];
+  if (!state.nombresVariantes.includes(signature)) state.nombresVariantes.push(signature);
+  persist();
+  json(res, 200, { ok: true, variantesMantenidas: state.nombresVariantes.length });
+}
+
+function handleRestaurarVariantes(req, res) {
+  requireAdmin(req);
+  const state = getState();
+  state.nombresVariantes = [];
+  persist();
+  json(res, 200, { ok: true, variantesMantenidas: 0 });
+}
+
 async function handleCrearArticulo(req, res) {
   requireAdmin(req);
   const body = await readJson(req);
@@ -735,6 +755,12 @@ export async function handleApi(req, res, url) {
     if (pathname === '/api/admin/nombres' && method === 'GET') return handleAdminNombres(req, res);
     if (pathname === '/api/admin/unificar-nombres' && method === 'POST') {
       return await handleUnificarNombres(req, res);
+    }
+    if (pathname === '/api/admin/mantener-variantes' && method === 'POST') {
+      return await handleMantenerVariantes(req, res);
+    }
+    if (pathname === '/api/admin/restaurar-variantes' && method === 'POST') {
+      return handleRestaurarVariantes(req, res);
     }
     if (pathname === '/api/admin/articulos' && method === 'POST') return await handleCrearArticulo(req, res);
 

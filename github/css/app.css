@@ -2176,3 +2176,12 @@ table.admin-table .actions {
 .unify-group .field { margin-bottom: 12px; }
 .unify-group .btn { margin-top: 12px; }
 .unify-check { width: 18px; height: 18px; accent-color: var(--accent); cursor: pointer; }
+
+.unify-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 12px;
+}
+
+.unify-actions .btn { margin-top: 0; }

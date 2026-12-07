@@ -1285,11 +1285,20 @@ function renderAdminNombres() {
   if (!data) return emptyHtml('Cargando…', 'Leyendo nombres del catálogo.');
 
   const groups = data.groups || [];
+  const kept = Number(data.variantesMantenidas) || 0;
+  const keptPanel = kept
+    ? `<div class="panel unify-note">
+        <strong>${kept} grupo${kept === 1 ? '' : 's'} marcado${kept === 1 ? '' : 's'} como variantes diferentes.</strong>
+        <p>No se volverán a proponer. Si quieres revisarlos de nuevo, restáuralos.</p>
+        <button type="button" class="btn ghost sm" data-action="restaurar-variantes">Volver a mostrar las variantes mantenidas</button>
+      </div>`
+    : '';
   const intro = `<div class="panel unify-note">
     <strong>Herramienta temporal para unificar nombres.</strong>
     <p>Revisa cada grupo: marca solo los artículos que sean el mismo producto, escribe el nombre definitivo y aplica.
-    Si un artículo no aparece en ningún grupo, cámbialo desde <b>Artículos</b>. Los formatos se vuelven a tomar de Roland Garros al aplicar.</p>
-  </div>`;
+    Si son productos diferentes, pulsa <b>Mantener las diferentes variantes</b>. Si un artículo no aparece en ningún grupo, cámbialo desde <b>Artículos</b>.
+    Los formatos se vuelven a tomar de Roland Garros al aplicar.</p>
+  </div>${keptPanel}`;
 
   if (!groups.length) {
     return `${intro}${emptyHtml('Sin coincidencias pendientes', 'No se han encontrado nombres parecidos que necesiten revisión.')}`;
@@ -1327,7 +1336,10 @@ function renderAdminNombres() {
             </tbody>
           </table>
         </div>
-        <button type="button" class="btn" data-action="unificar-grupo" data-group="${index}">Aplicar nombre a los seleccionados</button>
+        <div class="unify-actions">
+          <button type="button" class="btn" data-action="unificar-grupo" data-group="${index}">Aplicar nombre a los seleccionados</button>
+          <button type="button" class="btn ghost" data-action="mantener-variantes" data-signature="${ui.esc(group.signature)}">Mantener las diferentes variantes</button>
+        </div>
       </section>`,
     )
     .join('');
@@ -1353,6 +1365,32 @@ async function unificarGrupo(target) {
   try {
     const result = await api.post('/api/admin/unificar-nombres', { ids, name });
     ui.toast(`${result.count} artículos unificados como «${name}».`);
+    await loadAdmin('nombres');
+  } catch (error) {
+    target.disabled = false;
+    ui.toast(error.message, 'error');
+  }
+}
+
+async function mantenerVariantes(target) {
+  const signature = target.dataset.signature || '';
+  if (!signature) return ui.toast('No se ha identificado el grupo.', 'error');
+  target.disabled = true;
+  try {
+    await api.post('/api/admin/mantener-variantes', { signature });
+    ui.toast('Se mantendrán como productos diferentes.');
+    await loadAdmin('nombres');
+  } catch (error) {
+    target.disabled = false;
+    ui.toast(error.message, 'error');
+  }
+}
+
+async function restaurarVariantes(target) {
+  target.disabled = true;
+  try {
+    await api.post('/api/admin/restaurar-variantes', {});
+    ui.toast('Variantes restauradas.');
     await loadAdmin('nombres');
   } catch (error) {
     target.disabled = false;
@@ -1634,6 +1672,8 @@ function onViewClick(event) {
   if (state.view === 'admin') {
     if (action === 'nuevo-articulo') return abrirModalArticulo(null);
     if (action === 'unificar-grupo') return unificarGrupo(target);
+    if (action === 'mantener-variantes') return mantenerVariantes(target);
+    if (action === 'restaurar-variantes') return restaurarVariantes(target);
     if (action === 'editar-articulo') {
       const article = state.adminData.articles.find((a) => a.id === target.dataset.id);
       if (article) abrirModalArticulo(article);

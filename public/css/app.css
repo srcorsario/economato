@@ -806,6 +806,17 @@ select.select:focus {
   margin-top: 12px;
 }
 
+.unify-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 12px;
+}
+
+.unify-actions .btn {
+  margin-top: 0;
+}
+
 .unify-check {
   width: 18px;
   height: 18px;

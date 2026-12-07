@@ -69,6 +69,12 @@ async function dispatch(method, path, body) {
   if (p === '/api/admin/unificar-nombres' && method === 'POST') {
     return store.unificarNombres(body.ids, body.name);
   }
+  if (p === '/api/admin/mantener-variantes' && method === 'POST') {
+    return store.mantenerVariantes(body.signature);
+  }
+  if (p === '/api/admin/restaurar-variantes' && method === 'POST') {
+    return store.restaurarVariantes();
+  }
 
   if (p === '/api/admin/articulos' && method === 'POST') {
     const article = await store.crearArticulo(body);

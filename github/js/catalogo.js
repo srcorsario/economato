@@ -376,9 +376,13 @@ export function gruposNombresSimilares(catalog) {
   }
 
   const groups = [];
+  const variantes = new Set(catalog.nombresVariantes || []);
   for (const groupArticles of groupsById.values()) {
     const distinctNames = new Set(groupArticles.map((a) => normalizarNombre(a.name)));
     if (distinctNames.size < 2 || groupArticles.length > 12) continue;
+
+    const signature = [...distinctNames].sort().join(' | ');
+    if (variantes.has(signature)) continue;
 
     const counts = new Map();
     for (const article of groupArticles) {
@@ -400,6 +404,7 @@ export function gruposNombresSimilares(catalog) {
     if (alias) suggestedName = alias;
 
     groups.push({
+      signature,
       suggestedName,
       articles: groupArticles.sort(
         (a, b) =>
@@ -411,7 +416,12 @@ export function gruposNombresSimilares(catalog) {
   }
 
   groups.sort((a, b) => b.articles.length - a.articles.length || a.suggestedName.localeCompare(b.suggestedName, 'es'));
-  return { groups: groups.slice(0, 40), articles, departments: catalog.departments };
+  return {
+    groups: groups.slice(0, 40),
+    articles,
+    departments: catalog.departments,
+    variantesMantenidas: variantes.size,
+  };
 }
 
 export function migrarCatalogo(catalog) {
@@ -459,6 +469,10 @@ export function migrarCatalogo(catalog) {
   if (!catalog.nombresUnificados) {
     aliasChanged = aplicarAliases(catalog);
     catalog.nombresUnificados = true;
+    changed = true;
+  }
+  if (!Array.isArray(catalog.nombresVariantes)) {
+    catalog.nombresVariantes = [];
     changed = true;
   }
 

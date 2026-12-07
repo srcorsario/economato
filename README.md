@@ -301,6 +301,10 @@ parecidos. Para cada grupo:
 Al aplicar se vuelven a copiar los formatos de Roland Garros para los nombres afectados. Los pedidos
 ya guardados conservan el nombre con el que se hicieron; los nuevos usan el nombre unificado.
 
+Si al revisar un grupo compruebas que **son productos diferentes**, pulsa **Mantener las diferentes
+variantes**. El grupo deja de proponerse. Desde el aviso superior puedes **volver a mostrar las
+variantes mantenidas** si quieres revisarlas otra vez.
+
 También se aplican una vez correcciones muy claras de ortografía o formato (`STELA ARTOIS`,
 `LECHE DE ALMENDRAS`, `TONICA SWEEPES`, `VASOS CARTON 0,50`…). Las dudas se dejan para la pestaña
 **Unificar**.
@@ -441,7 +445,7 @@ Modo local (servidor aislado, 78 comprobaciones):
 node tests/api.test.mjs
 ```
 
-Modo GitHub (API simulada, 34 comprobaciones):
+Modo GitHub (API simulada, 36 comprobaciones):
 
 ```bash
 node github/tests/store.test.mjs

@@ -137,6 +137,20 @@ try {
       ),
   );
 
+  const keepGroup = namesAdmin.groups[1];
+  await store.mantenerVariantes(keepGroup.signature);
+  const afterKeep = await store.getNombresAdmin();
+  check(
+    'mantener diferentes variantes',
+    afterKeep.variantesMantenidas >= 1 && !afterKeep.groups.some((g) => g.signature === keepGroup.signature),
+  );
+  await store.restaurarVariantes();
+  const afterRestore = await store.getNombresAdmin();
+  check(
+    'restaurar variantes mantenidas',
+    afterRestore.groups.some((g) => g.signature === keepGroup.signature),
+  );
+
   const rolandSaved = await store.saveOrder('roland-garros', '2026-12-07', {
     requestedBy: 'Prueba suma',
     items: [
