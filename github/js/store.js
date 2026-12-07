@@ -1,4 +1,4 @@
-﻿/**
+/**
  * Almacén de datos para el modo GitHub Pages.
  *
  * Lee y escribe JSON en un repositorio privado mediante la API de GitHub.
@@ -877,7 +877,7 @@ export async function getOrders(fecha, departmentFilter = 'todos') {
     departmentIds = catalog.departments.map((d) => d.id);
   }
   const month = monthOf(fecha);
-  const files = await Promise.all(departmentIds.map((d) => loadMonth(d, month)));
+  const files = await Promise.all(departmentIds.map((d) => loadMonth(d, month, { force: true })));
   const orders = [];
   for (const data of files) {
     for (const order of data.orders || []) {
