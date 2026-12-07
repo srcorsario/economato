@@ -141,6 +141,10 @@ export function migrarCatalogo(catalog) {  if (!catalog || !Array.isArray(catalo
       article.unidadesPorCaja = formatoPorDefecto(article, catalog.categories);
       changed = true;
     }
+    if (!('unidadesPorPaquete' in article)) {
+      article.unidadesPorPaquete = null;
+      changed = true;
+    }
     if (!article.modoPedido) {
       article.modoPedido = /PINCEL|TIJERAS|CELO|GRAPADORA|SUBRAYADOR|ROTULADOR/.test(normalized(article.name))
         ? 'unidades'

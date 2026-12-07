@@ -90,8 +90,9 @@ function printStyles() {
     table.tabla td { border: 1px solid var(--line); padding: 4.6px 6px; font-size: 9.4pt; vertical-align: middle; }
     table.tabla tr { break-inside: avoid; }
     .col-num { width: 13mm; text-align: center !important; }
+    .col-paq { width: 12mm; text-align: center !important; }
     .col-total { width: 16mm; text-align: center !important; }
-    .col-serv { width: 26mm; }
+    .col-serv { width: 24mm; }
     td.num { text-align: center; font-variant-numeric: tabular-nums; }
     tr.cat td {
       background: var(--cat); font-weight: 700; font-size: 8.6pt; letter-spacing: .09em;
@@ -105,7 +106,7 @@ function printStyles() {
     .firma { font-size: 8.5pt; color: var(--muted); text-align: right; }
     .firma .linea { display: inline-block; width: 52mm; border-bottom: 1px solid #8a918a; margin-left: 5px; height: 12px; }
     .vacio { margin: 40mm auto; text-align: center; color: var(--muted); font-size: 11pt; }
-    .cards { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin: 8mm 0 6mm; }
+    .cards { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; margin: 8mm 0 6mm; }
     .card { border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; background: #fbfaf5; }
     .card span { display: block; font-size: 7.5pt; text-transform: uppercase; letter-spacing: .1em; color: var(--muted); }
     .card strong { font-size: 16pt; color: var(--green); font-variant-numeric: tabular-nums; }
@@ -187,25 +188,27 @@ function chunkCategorias(items) {
 function hojaDepartamento(dept, order, fecha, primera) {
   const groups = chunkCategorias(order.items);
   const cajas = order.items.reduce((n, i) => n + (i.cajas || 0), 0);
+  const paquetes = order.items.reduce((n, i) => n + (i.paquetes || 0), 0);
   const unidades = order.items.reduce((n, i) => n + (i.unidades || 0), 0);
   const hora = formatHora(order.updatedAt);
 
   const filas = groups
     .map((group) => {
       const cabecera = group.category
-        ? `<tr class="cat"><td colspan="5"${group.color ? ` style="border-left:3px solid ${esc(group.color)}"` : ''}>${esc(group.category)}</td></tr>`
+        ? `<tr class="cat"><td colspan="6"${group.color ? ` style="border-left:3px solid ${esc(group.color)}"` : ''}>${esc(group.category)}</td></tr>`
         : '';
       const items = group.items
         .map((item) => {
-          const factor = Number(item.unidadesPorCaja) || 0;
-          const total = factor
-            ? item.cajas * factor + item.unidades
-            : item.modoPedido === 'unidades'
-              ? item.unidades
-              : 0;
+          const factorCaja = Number(item.unidadesPorCaja) || 0;
+          const factorPaquete = Number(item.unidadesPorPaquete) || 0;
+          const total =
+            (item.cajas || 0) * factorCaja +
+            (item.paquetes || 0) * factorPaquete +
+            (item.unidades || 0);
           return `<tr>
             <td>${esc(item.name)}</td>
             <td class="num">${item.cajas || '—'}</td>
+            <td class="num">${item.paquetes || '—'}</td>
             <td class="num">${item.unidades || '—'}</td>
             <td class="num">${total || '—'}</td>
             <td></td>
@@ -220,7 +223,7 @@ function hojaDepartamento(dept, order, fecha, primera) {
     <table class="tabla">
       <thead>
         <tr class="doc-head-row">
-          <th colspan="5">
+          <th colspan="6">
             <div class="print-top-space"></div>
             <div class="doc-head">
               <div class="brand">
@@ -246,6 +249,7 @@ function hojaDepartamento(dept, order, fecha, primera) {
         <tr class="cols">
           <th>Producto</th>
           <th class="col-num">Cajas</th>
+          <th class="col-paq">Paq.</th>
           <th class="col-num">Uds</th>
           <th class="col-total">Total uds</th>
           <th class="col-serv">Servido</th>
@@ -254,7 +258,7 @@ function hojaDepartamento(dept, order, fecha, primera) {
       <tbody>${filas}</tbody>
     </table>
     <footer class="doc-foot">
-      <div class="totales">Total: <strong>${order.items.length}</strong> artículos · <strong>${cajas}</strong> cajas · <strong>${unidades}</strong> uds</div>
+      <div class="totales">Total: <strong>${order.items.length}</strong> artículos · <strong>${cajas}</strong> cajas · <strong>${paquetes}</strong> paq. · <strong>${unidades}</strong> uds</div>
       <div class="firma">Revisado por economato <span class="linea"></span></div>
     </footer>
   </section>`;
@@ -298,12 +302,13 @@ export function renderResumenHoja({ user, mes, departamento }) {
     <div class="card"><span>Pedidos</span><strong>${data.totales.pedidos}</strong></div>
     <div class="card"><span>Artículos distintos</span><strong>${data.totales.articulos}</strong></div>
     <div class="card"><span>Cajas</span><strong>${data.totales.cajas}</strong></div>
+    <div class="card"><span>Paquetes</span><strong>${data.totales.paquetes || 0}</strong></div>
     <div class="card"><span>Unidades</span><strong>${data.totales.unidades}</strong></div>
   </div>`;
 
   const porDepartamento = data.departamentos.length
     ? `<table class="tabla">
-        <thead><tr><th>Departamento</th><th class="col-num">Pedidos</th><th class="col-num">Líneas</th><th class="col-num">Cajas</th><th class="col-num">Uds</th></tr></thead>
+        <thead><tr><th>Departamento</th><th class="col-num">Pedidos</th><th class="col-num">Líneas</th><th class="col-num">Cajas</th><th class="col-paq">Paq.</th><th class="col-num">Uds</th></tr></thead>
         <tbody>${data.departamentos
           .map(
             (d) => `<tr>
@@ -311,6 +316,7 @@ export function renderResumenHoja({ user, mes, departamento }) {
               <td class="num">${d.pedidos}</td>
               <td class="num">${d.lineas}</td>
               <td class="num">${d.cajas}</td>
+              <td class="num">${d.paquetes || 0}</td>
               <td class="num">${d.unidades}</td>
             </tr>`,
           )
@@ -340,18 +346,19 @@ export function renderResumenHoja({ user, mes, departamento }) {
         (bloque) => `<div class="dept-block">
           <table class="tabla">
             <thead>
-                <tr class="run-row"><th colspan="4">${esc(bloque.name)} · ${esc(formatMesLargo(mes))}</th></tr>
-              <tr><th>Producto</th><th class="col-num">Cajas</th><th class="col-num">Uds</th><th class="col-num">Veces</th></tr>
+                <tr class="run-row"><th colspan="5">${esc(bloque.name)} · ${esc(formatMesLargo(mes))}</th></tr>
+              <tr><th>Producto</th><th class="col-num">Cajas</th><th class="col-paq">Paq.</th><th class="col-num">Uds</th><th class="col-num">Veces</th></tr>
             </thead>
             <tbody>
               ${bloque.categorias
                 .map(
                   (categoria) =>
-                    `<tr class="sub"><td colspan="4">${esc(categoria.name || 'General')}</td></tr>${categoria.items
+                    `<tr class="sub"><td colspan="5">${esc(categoria.name || 'General')}</td></tr>${categoria.items
                       .map(
                         (a) => `<tr>
                           <td>${esc(a.name)}</td>
                           <td class="num">${a.cajas || '—'}</td>
+                          <td class="num">${a.paquetes || '—'}</td>
                           <td class="num">${a.unidades || '—'}</td>
                           <td class="num">${a.pedidos}</td>
                         </tr>`,

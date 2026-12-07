@@ -194,10 +194,12 @@ async function loadPedido() {
     for (const item of state.order?.items || []) {
       state.items.set(item.articleId, {
         cajas: item.cajas || 0,
+        paquetes: item.paquetes || 0,
         unidades: item.unidades || 0,
         name: item.name,
         custom: Boolean(item.custom),
         unidadesPorCaja: item.unidadesPorCaja ?? null,
+        unidadesPorPaquete: item.unidadesPorPaquete ?? null,
         modoPedido: item.modoPedido || 'ambos',
       });
     }
@@ -245,7 +247,7 @@ function buildGroups() {
       });
       continue;
     }
-    if (item.cajas + item.unidades > 0) {
+    if (item.cajas + item.paquetes + item.unidades > 0) {
       const snapshot = state.order?.items?.find((i) => i.articleId === id);
       extras.push({
         id,
@@ -343,16 +345,21 @@ function renderCategoria(group) {
 }
 
 function renderArticulo(article, group) {
-  const item = state.items.get(article.id) || { cajas: 0, unidades: 0 };
-  const selected = item.cajas + item.unidades > 0;
+  const item = state.items.get(article.id) || { cajas: 0, paquetes: 0, unidades: 0 };
+  const selected = item.cajas + item.paquetes + item.unidades > 0;
   const search = `${article.name} ${group.name}`.toLowerCase();
-  const modo = ['ambos', 'cajas', 'unidades'].includes(article.modoPedido) ? article.modoPedido : 'ambos';
-  const factor = Number(article.unidadesPorCaja) || 0;
-  const muestraCajas = modo !== 'unidades';
-  const muestraUnidades = modo !== 'cajas';
-  const unaSolaCantidad = !muestraCajas || !muestraUnidades;
+  const modo = ['ambos', 'cajas', 'paquetes', 'unidades'].includes(article.modoPedido)
+    ? article.modoPedido
+    : 'ambos';
+  const factorCaja = Number(article.unidadesPorCaja) || 0;
+  const factorPaquete = Number(article.unidadesPorPaquete) || 0;
+  const muestraCajas = modo === 'ambos' || modo === 'cajas';
+  const muestraPaquetes = modo === 'paquetes' || (modo === 'ambos' && Boolean(factorPaquete));
+  const muestraUnidades = modo === 'ambos' || modo === 'unidades';
+  const campos = Number(muestraCajas) + Number(muestraPaquetes) + Number(muestraUnidades);
+  const claseCantidad = campos === 1 ? 'single-qty' : campos === 3 ? 'three-qty' : '';
 
-  return `<article class="art-row ${selected ? 'is-selected' : ''} ${unaSolaCantidad ? 'single-qty' : ''}" data-id="${ui.esc(article.id)}" data-search="${ui.esc(search)}">
+  return `<article class="art-row ${selected ? 'is-selected' : ''} ${claseCantidad}" data-id="${ui.esc(article.id)}" data-search="${ui.esc(search)}">
     <div class="art-main">
       <span class="art-name">${ui.esc(article.name)}</span>
       <div class="badges">
@@ -364,11 +371,13 @@ function renderArticulo(article, group) {
               ? `<span class="stock-badge">Stock teórico: <b>${ui.esc(article.stockText)}</b></span>`
               : ''
         }
-        ${muestraCajas && factor ? `<span class="stock-badge pack-badge">1 caja = ${factor} uds</span>` : ''}
-        ${muestraCajas && factor ? `<span class="pack-eq hidden" data-eq="${ui.esc(article.id)}"></span>` : ''}
+        ${muestraCajas && factorCaja ? `<span class="stock-badge pack-badge">1 caja = ${factorCaja} uds</span>` : ''}
+        ${muestraPaquetes && factorPaquete ? `<span class="stock-badge pack-badge">1 paquete = ${factorPaquete} uds</span>` : ''}
+        ${(muestraCajas && factorCaja) || (muestraPaquetes && factorPaquete) ? `<span class="pack-eq hidden" data-eq="${ui.esc(article.id)}"></span>` : ''}
       </div>
     </div>
     ${muestraCajas ? qtyBox('cajas', 'Cajas', article, item.cajas) : ''}
+    ${muestraPaquetes ? qtyBox('paquetes', 'Paquetes', article, item.paquetes) : ''}
     ${muestraUnidades ? qtyBox('unidades', 'Unidades', article, item.unidades) : ''}
   </article>`;
 }
@@ -392,6 +401,7 @@ function renderSavebar() {
     </div>
     <div class="savebar-totals">
       <span class="chip">Cajas <b id="tot-cajas">0</b></span>
+      <span class="chip">Paquetes <b id="tot-paquetes">0</b></span>
       <span class="chip">Unidades <b id="tot-uds">0</b></span>
     </div>
     <div class="spacer"></div>
@@ -403,15 +413,17 @@ function renderSavebar() {
 function calcularTotales() {
   let lineas = 0;
   let cajas = 0;
+  let paquetes = 0;
   let unidades = 0;
   for (const item of state.items.values()) {
-    if (item.cajas + item.unidades > 0) {
+    if (item.cajas + item.paquetes + item.unidades > 0) {
       lineas += 1;
       cajas += item.cajas;
+      paquetes += item.paquetes;
       unidades += item.unidades;
     }
   }
-  return { lineas, cajas, unidades };
+  return { lineas, cajas, paquetes, unidades };
 }
 
 function updatePedidoTotals() {
@@ -422,6 +434,7 @@ function updatePedidoTotals() {
   };
   set('sel-count', `${totals.lineas} ${totals.lineas === 1 ? 'artículo' : 'artículos'}`);
   set('tot-cajas', ui.fmtInt(totals.cajas));
+  set('tot-paquetes', ui.fmtInt(totals.paquetes));
   set('tot-uds', ui.fmtInt(totals.unidades));
 
   const vaciar = viewEl.querySelector('[data-action="vaciar"]');
@@ -429,14 +442,17 @@ function updatePedidoTotals() {
 
   viewEl.querySelectorAll('.art-row').forEach((row) => {
     const item = state.items.get(row.dataset.id);
-    row.classList.toggle('is-selected', Boolean(item) && item.cajas + item.unidades > 0);
+    row.classList.toggle('is-selected', Boolean(item) && item.cajas + item.paquetes + item.unidades > 0);
   });
 
   viewEl.querySelectorAll('[data-eq]').forEach((el) => {
     const item = state.items.get(el.dataset.eq);
     const article = state.articleMap.get(el.dataset.eq);
-    const factor = Number(article?.unidadesPorCaja) || Number(item?.unidadesPorCaja) || 0;
-    const total = item ? item.cajas * factor + item.unidades : 0;
+    const factorCaja = Number(article?.unidadesPorCaja) || Number(item?.unidadesPorCaja) || 0;
+    const factorPaquete = Number(article?.unidadesPorPaquete) || Number(item?.unidadesPorPaquete) || 0;
+    const total = item
+      ? (item.cajas || 0) * factorCaja + (item.paquetes || 0) * factorPaquete + (item.unidades || 0)
+      : 0;
     el.textContent = total ? `= ${ui.fmtInt(total)} uds` : '';
     el.classList.toggle('hidden', !total);
   });
@@ -444,28 +460,30 @@ function updatePedidoTotals() {
   viewEl.querySelectorAll('.cat-block').forEach((block) => {
     let articulos = 0;
     let cajas = 0;
+    let paquetes = 0;
     let unidades = 0;
     block.querySelectorAll('.art-row').forEach((row) => {
       const item = state.items.get(row.dataset.id);
-      if (item && item.cajas + item.unidades > 0) {
+      if (item && item.cajas + item.paquetes + item.unidades > 0) {
         articulos += 1;
         cajas += item.cajas;
+        paquetes += item.paquetes;
         unidades += item.unidades;
       }
     });
     const sub = block.querySelector('.cat-subtotal');
     if (sub) {
       sub.textContent = articulos
-        ? `${articulos} art. · ${ui.fmtInt(cajas)} cajas · ${ui.fmtInt(unidades)} uds`
+        ? `${articulos} art. · ${ui.fmtInt(cajas)} cajas · ${ui.fmtInt(paquetes)} paq. · ${ui.fmtInt(unidades)} uds`
         : '';
     }
   });
 }
 
 function setCantidad(id, field, value) {
-  const item = state.items.get(id) || { cajas: 0, unidades: 0 };
+  const item = state.items.get(id) || { cajas: 0, paquetes: 0, unidades: 0 };
   const next = { ...item, [field]: Math.max(0, Math.min(9999, Number(value) || 0)) };
-  if (next.cajas + next.unidades <= 0) {
+  if (next.cajas + next.paquetes + next.unidades <= 0) {
     // Los artículos manuales se conservan a cero hasta que se quitan con «Quitar»,
     // para no perder el nombre al volver a aumentar la cantidad.
     if (item.custom) state.items.set(id, next);
@@ -495,7 +513,7 @@ function updateSaveState() {
 async function guardarPedido(opciones = {}) {
   if (state.saving) return;
   const items = [...state.items.entries()].map(([articleId, item]) => {
-    const base = { articleId, cajas: item.cajas, unidades: item.unidades };
+    const base = { articleId, cajas: item.cajas, paquetes: item.paquetes, unidades: item.unidades };
     if (item.custom) {
       base.custom = true;
       base.name = item.name;
@@ -560,10 +578,12 @@ async function guardarPedido(opciones = {}) {
       for (const item of response.order.items) {
         state.items.set(item.articleId, {
           cajas: item.cajas || 0,
+          paquetes: item.paquetes || 0,
           unidades: item.unidades || 0,
           name: item.name,
           custom: Boolean(item.custom),
           unidadesPorCaja: item.unidadesPorCaja ?? null,
+          unidadesPorPaquete: item.unidadesPorPaquete ?? null,
           modoPedido: item.modoPedido || 'ambos',
         });
       }
@@ -643,6 +663,10 @@ function abrirModalManual() {
         <input id="manual-cajas" name="cajas" type="number" min="0" max="9999" inputmode="numeric" value="0">
       </div>
       <div class="field">
+        <label for="manual-paquetes">Paquetes</label>
+        <input id="manual-paquetes" name="paquetes" type="number" min="0" max="9999" inputmode="numeric" value="0">
+      </div>
+      <div class="field">
         <label for="manual-unidades">Unidades</label>
         <input id="manual-unidades" name="unidades" type="number" min="0" max="9999" inputmode="numeric" value="0">
       </div>
@@ -657,9 +681,10 @@ function abrirModalManual() {
     onSubmit: (formData) => {
       const name = String(formData.get('name') || '').trim();
       const cajas = Math.max(0, Number.parseInt(formData.get('cajas'), 10) || 0);
+      const paquetes = Math.max(0, Number.parseInt(formData.get('paquetes'), 10) || 0);
       const unidades = Math.max(0, Number.parseInt(formData.get('unidades'), 10) || 0);
       if (!name) throw new Error('Escribe el nombre del artículo.');
-      if (cajas + unidades <= 0) throw new Error('Indica al menos una caja o una unidad.');
+      if (cajas + paquetes + unidades <= 0) throw new Error('Indica al menos una caja, un paquete o una unidad.');
 
       const id = `manual-${slugifyNombre(name) || Date.now().toString(36)}`;
       const existing = state.items.get(id);
@@ -669,10 +694,11 @@ function abrirModalManual() {
           name,
           custom: true,
           cajas: existing.cajas + cajas,
+          paquetes: (existing.paquetes || 0) + paquetes,
           unidades: existing.unidades + unidades,
         });
       } else {
-        state.items.set(id, { cajas, unidades, name, custom: true });
+        state.items.set(id, { cajas, paquetes, unidades, name, custom: true });
       }
       state.search = '';
       state.dirty = true;
@@ -783,10 +809,11 @@ function renderDia() {
   const totals = orders.reduce(
     (acc, order) => {
       acc.cajas += order.totals.cajas;
+      acc.paquetes += order.totals.paquetes || 0;
       acc.unidades += order.totals.unidades;
       return acc;
     },
-    { cajas: 0, unidades: 0 },
+    { cajas: 0, paquetes: 0, unidades: 0 },
   );
 
   const printAll = `print.html?tipo=dia&${new URLSearchParams({
@@ -801,7 +828,7 @@ function renderDia() {
       <div>
         <p class="eyebrow">Economato</p>
         <h1>Pedidos del día</h1>
-        <p class="sub">${ui.esc(ui.fmtDateLong(state.date))} · ${orders.length} ${orders.length === 1 ? 'departamento' : 'departamentos'} · ${ui.fmtInt(totals.cajas)} cajas · ${ui.fmtInt(totals.unidades)} uds</p>
+        <p class="sub">${ui.esc(ui.fmtDateLong(state.date))} · ${orders.length} ${orders.length === 1 ? 'departamento' : 'departamentos'} · ${ui.fmtInt(totals.cajas)} cajas · ${ui.fmtInt(totals.paquetes)} paq. · ${ui.fmtInt(totals.unidades)} uds</p>
       </div>
       <div class="head-actions">
         <a class="btn ghost" href="${printAll}" target="_blank" rel="noopener" ${orders.length ? '' : 'aria-disabled="true"'}>${ui.icon('printer')} ${printAllLabel}</a>
@@ -865,23 +892,24 @@ function renderOrderCard(order) {
     </div>
     <table class="mini-table">
       <thead>
-        <tr><th>Producto</th><th class="num">Cajas</th><th class="num">Uds</th><th class="num">Total uds</th></tr>
+        <tr><th>Producto</th><th class="num">Cajas</th><th class="num">Paq.</th><th class="num">Uds</th><th class="num">Total uds</th></tr>
       </thead>
       <tbody>
         ${groups
           .map(
             (group) =>
-              `${group.category ? `<tr class="cat-row" style="${group.color ? `border-left:3px solid ${ui.esc(group.color)}` : ''}"><td colspan="4">${ui.esc(group.category)}</td></tr>` : ''}${group.items
+              `${group.category ? `<tr class="cat-row" style="${group.color ? `border-left:3px solid ${ui.esc(group.color)}` : ''}"><td colspan="5">${ui.esc(group.category)}</td></tr>` : ''}${group.items
                 .map((item) => {
-                  const factor = Number(item.unidadesPorCaja) || 0;
-                  const total = factor
-                    ? item.cajas * factor + item.unidades
-                    : item.modoPedido === 'unidades'
-                      ? item.unidades
-                      : 0;
+                  const factorCaja = Number(item.unidadesPorCaja) || 0;
+                  const factorPaquete = Number(item.unidadesPorPaquete) || 0;
+                  const total =
+                    (item.cajas || 0) * factorCaja +
+                    (item.paquetes || 0) * factorPaquete +
+                    (item.unidades || 0);
                   return `<tr>
                     <td>${ui.esc(item.name)}</td>
                     <td class="num">${item.cajas || '—'}</td>
+                    <td class="num">${item.paquetes || '—'}</td>
                     <td class="num">${item.unidades || '—'}</td>
                     <td class="num">${total || '—'}</td>
                   </tr>`;
@@ -894,6 +922,7 @@ function renderOrderCard(order) {
     <div class="order-foot">
       <span>${order.items.length} artículos</span>
       <span><b>${ui.fmtInt(order.totals.cajas)}</b> cajas</span>
+      <span><b>${ui.fmtInt(order.totals.paquetes || 0)}</b> paq.</span>
       <span><b>${ui.fmtInt(order.totals.unidades)}</b> uds</span>
     </div>
   </section>`;
@@ -960,15 +989,16 @@ function renderResumen() {
         if (article.departmentId !== deptActual) {
           deptActual = article.departmentId;
           catActual = undefined;
-          extra += `<tr class="group-row"><td colspan="4">${ui.esc(article.departmentName)}</td></tr>`;
+          extra += `<tr class="group-row"><td colspan="5">${ui.esc(article.departmentName)}</td></tr>`;
         }
         if (article.category !== catActual) {
           catActual = article.category;
-          extra += `<tr class="sub-row"><td colspan="4">${ui.esc(article.category || 'General')}</td></tr>`;
+          extra += `<tr class="sub-row"><td colspan="5">${ui.esc(article.category || 'General')}</td></tr>`;
         }
         return `${extra}<tr>
           <td>${ui.esc(article.name)}</td>
           <td class="num">${ui.fmtInt(article.cajas)}</td>
+          <td class="num">${ui.fmtInt(article.paquetes || 0)}</td>
           <td class="num">${ui.fmtInt(article.unidades)}</td>
           <td class="num">${article.pedidos}</td>
         </tr>`;
@@ -976,7 +1006,7 @@ function renderResumen() {
       .join('');
     detalle = `<div class="panel table-wrap">
       <table class="data">
-        <thead><tr><th>Producto</th><th class="num">Cajas</th><th class="num">Uds</th><th class="num">Veces</th></tr></thead>
+        <thead><tr><th>Producto</th><th class="num">Cajas</th><th class="num">Paq.</th><th class="num">Uds</th><th class="num">Veces</th></tr></thead>
         <tbody>${rows}</tbody>
       </table>
     </div>`;
@@ -1022,7 +1052,8 @@ function renderResumen() {
       <div class="stat-card"><div class="stat-label">Pedidos</div><div class="stat-value">${ui.fmtInt(data.totales.pedidos)}</div><div class="stat-hint">Guardados en el mes</div></div>
       <div class="stat-card c2"><div class="stat-label">Artículos distintos</div><div class="stat-value">${ui.fmtInt(data.totales.articulos)}</div><div class="stat-hint">Referencias pedidas</div></div>
       <div class="stat-card c3"><div class="stat-label">Cajas</div><div class="stat-value">${ui.fmtInt(data.totales.cajas)}</div><div class="stat-hint">Total del mes</div></div>
-      <div class="stat-card c4"><div class="stat-label">Unidades</div><div class="stat-value">${ui.fmtInt(data.totales.unidades)}</div><div class="stat-hint">Total del mes</div></div>
+      <div class="stat-card c4"><div class="stat-label">Paquetes</div><div class="stat-value">${ui.fmtInt(data.totales.paquetes || 0)}</div><div class="stat-hint">Total del mes</div></div>
+      <div class="stat-card c5"><div class="stat-label">Unidades</div><div class="stat-value">${ui.fmtInt(data.totales.unidades)}</div><div class="stat-hint">Total del mes</div></div>
     </div>
 
     ${
@@ -1030,7 +1061,7 @@ function renderResumen() {
         ? `<div class="section-title"><h2>Totales por departamento</h2><span class="rule"></span></div>
            <div class="panel table-wrap">
              <table class="data">
-               <thead><tr><th>Departamento</th><th class="num">Pedidos</th><th class="num">Líneas</th><th class="num">Cajas</th><th class="num">Uds</th></tr></thead>
+               <thead><tr><th>Departamento</th><th class="num">Pedidos</th><th class="num">Líneas</th><th class="num">Cajas</th><th class="num">Paq.</th><th class="num">Uds</th></tr></thead>
                <tbody>${data.departamentos
                  .map(
                    (d) => `<tr>
@@ -1038,6 +1069,7 @@ function renderResumen() {
                      <td class="num">${ui.fmtInt(d.pedidos)}</td>
                      <td class="num">${ui.fmtInt(d.lineas)}</td>
                      <td class="num">${ui.fmtInt(d.cajas)}</td>
+                     <td class="num">${ui.fmtInt(d.paquetes || 0)}</td>
                      <td class="num">${ui.fmtInt(d.unidades)}</td>
                    </tr>`,
                  )
@@ -1120,12 +1152,13 @@ function renderAdminCatalogo(department) {
 
   const formatoArticulo = (article) => {
     const modo = article.modoPedido || 'ambos';
-    if (article.unidadesPorCaja) {
-      return `1 caja = ${article.unidadesPorCaja} uds${modo === 'unidades' ? ' · solo uds' : ''}`;
-    }
-    if (modo === 'unidades') return 'Solo unidades';
-    if (modo === 'cajas') return 'Solo cajas';
-    return '—';
+    const partes = [];
+    if (article.unidadesPorCaja) partes.push(`Caja ${article.unidadesPorCaja} uds`);
+    if (article.unidadesPorPaquete) partes.push(`Paquete ${article.unidadesPorPaquete} uds`);
+    if (modo === 'unidades') partes.push('Solo unidades');
+    else if (modo === 'paquetes') partes.push('Solo paquetes');
+    else if (modo === 'cajas') partes.push('Solo cajas');
+    return partes.length ? partes.join(' · ') : '—';
   };
 
   const deptSelect = `<select class="select" id="admin-dept" aria-label="Departamento">
@@ -1282,15 +1315,25 @@ function abrirModalArticulo(article) {
         <input id="art-units" name="unidadesPorCaja" type="number" min="1" max="9999" inputmode="numeric" value="${article?.unidadesPorCaja || ''}" placeholder="Ej.: 6">
       </div>
       <div class="field">
-        <label for="art-mode">Se pide por</label>
-        <select id="art-mode" name="modoPedido">
-          <option value="ambos" ${(article?.modoPedido || 'ambos') === 'ambos' ? 'selected' : ''}>Cajas y unidades</option>
-          <option value="cajas" ${article?.modoPedido === 'cajas' ? 'selected' : ''}>Solo cajas</option>
-          <option value="unidades" ${article?.modoPedido === 'unidades' ? 'selected' : ''}>Solo unidades</option>
+        <label for="art-pack">Unidades por paquete</label>
+        <select id="art-pack" name="unidadesPorPaquete">
+          <option value="" ${!article?.unidadesPorPaquete ? 'selected' : ''}>Sin paquetes</option>
+          <option value="25" ${article?.unidadesPorPaquete === 25 ? 'selected' : ''}>25 unidades</option>
+          <option value="50" ${article?.unidadesPorPaquete === 50 ? 'selected' : ''}>50 unidades</option>
+          <option value="100" ${article?.unidadesPorPaquete === 100 ? 'selected' : ''}>100 unidades</option>
         </select>
       </div>
     </div>
-    <p class="hint">El stock teórico es orientativo. «Unidades por caja» permite calcular el total: por ejemplo, 6 botellas por caja de vino o 24 refrescos. Si el artículo se pide suelto (un pincel, unas tijeras…), elige «Solo unidades».</p>`;
+    <div class="field">
+      <label for="art-mode">Se pide por</label>
+      <select id="art-mode" name="modoPedido">
+        <option value="ambos" ${(article?.modoPedido || 'ambos') === 'ambos' ? 'selected' : ''}>Cajas, paquetes y unidades</option>
+        <option value="cajas" ${article?.modoPedido === 'cajas' ? 'selected' : ''}>Solo cajas</option>
+        <option value="paquetes" ${article?.modoPedido === 'paquetes' ? 'selected' : ''}>Solo paquetes</option>
+        <option value="unidades" ${article?.modoPedido === 'unidades' ? 'selected' : ''}>Solo unidades</option>
+      </select>
+    </div>
+    <p class="hint">El stock teórico es orientativo. «Unidades por caja» y «unidades por paquete» permiten calcular el total: por ejemplo, 6 botellas por caja de vino, 24 refrescos o un paquete de 25/50/100 unidades. Si el artículo se pide suelto (un pincel, unas tijeras…), elige «Solo unidades».</p>`;
 
   ui.openModal({
     title: article ? 'Editar artículo' : 'Nuevo artículo',
@@ -1305,6 +1348,7 @@ function abrirModalArticulo(article) {
         categoryId: formData.get('categoryId') || null,
         stockText: String(formData.get('stockText') || '').trim(),
         unidadesPorCaja: formData.get('unidadesPorCaja') || null,
+        unidadesPorPaquete: formData.get('unidadesPorPaquete') || null,
         modoPedido: formData.get('modoPedido') || 'ambos',
       };
       if (article) {

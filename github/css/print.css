@@ -76,8 +76,9 @@
     table.tabla td { border: 1px solid var(--line); padding: 4.6px 6px; font-size: 9.4pt; vertical-align: middle; }
     table.tabla tr { break-inside: avoid; }
     .col-num { width: 13mm; text-align: center !important; }
+    .col-paq { width: 12mm; text-align: center !important; }
     .col-total { width: 16mm; text-align: center !important; }
-    .col-serv { width: 26mm; }
+    .col-serv { width: 24mm; }
     td.num { text-align: center; font-variant-numeric: tabular-nums; }
     tr.cat td {
       background: var(--cat); font-weight: 700; font-size: 8.6pt; letter-spacing: .09em;
@@ -91,7 +92,7 @@
     .firma { font-size: 8.5pt; color: var(--muted); text-align: right; }
     .firma .linea { display: inline-block; width: 52mm; border-bottom: 1px solid #8a918a; margin-left: 5px; height: 12px; }
     .vacio { margin: 40mm auto; text-align: center; color: var(--muted); font-size: 11pt; }
-    .cards { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin: 8mm 0 6mm; }
+    .cards { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; margin: 8mm 0 6mm; }
     .card { border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; background: #fbfaf5; }
     .card span { display: block; font-size: 7.5pt; text-transform: uppercase; letter-spacing: .1em; color: var(--muted); }
     .card strong { font-size: 16pt; color: var(--green); font-variant-numeric: tabular-nums; }

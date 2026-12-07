@@ -81,6 +81,7 @@ function totalsOf(order) {
   return {
     lineas: order.items.length,
     cajas: order.items.reduce((n, i) => n + (i.cajas || 0), 0),
+    paquetes: order.items.reduce((n, i) => n + (i.paquetes || 0), 0),
     unidades: order.items.reduce((n, i) => n + (i.unidades || 0), 0),
   };
 }
@@ -105,13 +106,19 @@ function newId(prefix) {
 }
 
 function normalizaModoPedido(value, fallback = 'ambos') {
-  return ['ambos', 'cajas', 'unidades'].includes(value) ? value : fallback;
+  return ['ambos', 'cajas', 'paquetes', 'unidades'].includes(value) ? value : fallback;
 }
 
 function normalizaUnidadesPorCaja(value) {
   if (value === '' || value === null || value === undefined) return null;
   const n = Number.parseInt(value, 10);
   return Number.isFinite(n) && n > 0 ? Math.min(n, 9999) : null;
+}
+
+function normalizaUnidadesPorPaquete(value) {
+  if (value === '' || value === null || value === undefined) return null;
+  const n = Number.parseInt(value, 10);
+  return [25, 50, 100].includes(n) ? n : null;
 }
 
 function normalizaColor(value, fallback = '#2f6b4f') {
@@ -257,8 +264,9 @@ async function handleGuardarPedido(req, res, departmentId, fecha) {
   for (const raw of rawItems) {
     const articleId = String(raw?.articleId ?? '');
     const cajas = entero(raw?.cajas, { max: 9999 });
+    const paquetes = entero(raw?.paquetes, { max: 9999 });
     const unidades = entero(raw?.unidades, { max: 9999 });
-    if (cajas + unidades <= 0) continue;
+    if (cajas + paquetes + unidades <= 0) continue;
 
     const manualName = texto(raw?.name, 120);
     const isManual = Boolean(raw?.custom) || articleId.startsWith('manual-');
@@ -276,8 +284,10 @@ async function handleGuardarPedido(req, res, departmentId, fecha) {
         stockText: null,
         unidad: 'ud',
         unidadesPorCaja: null,
+        unidadesPorPaquete: null,
         modoPedido: 'ambos',
         cajas,
+        paquetes,
         unidades,
         custom: true,
       });
@@ -297,13 +307,15 @@ async function handleGuardarPedido(req, res, departmentId, fecha) {
         stockText: article.stockText,
         unidad: article.unidad,
         unidadesPorCaja: article.unidadesPorCaja ?? null,
+        unidadesPorPaquete: article.unidadesPorPaquete ?? null,
         modoPedido: article.modoPedido || 'ambos',
         cajas,
+        paquetes,
         unidades,
       });
     } else if (previous.has(articleId)) {
       // Artículos ocultos o descatalogados: se conservan si ya estaban en el pedido.
-      chosen.set(articleId, { ...previous.get(articleId), cajas, unidades });
+      chosen.set(articleId, { ...previous.get(articleId), cajas, paquetes, unidades });
     }
   }
 
@@ -370,10 +382,18 @@ function handleResumenCsv(req, res, url) {
 
   const cell = (value) => `"${String(value ?? '').replaceAll('"', '""')}"`;
   const lines = [
-    ['Fecha', 'Departamento', 'Categoría', 'Producto', 'Stock teórico', 'Cajas', 'Unidades'].map(cell).join(';'),
+    ['Fecha', 'Departamento', 'Categoría', 'Producto', 'Stock teórico', 'Cajas', 'Paquetes', 'Unidades', 'Total uds']
+      .map(cell)
+      .join(';'),
   ];
   for (const order of data.pedidos) {
     for (const item of order.items) {
+      const factorCaja = Number(item.unidadesPorCaja) || 0;
+      const factorPaquete = Number(item.unidadesPorPaquete) || 0;
+      const totalUds =
+        (item.cajas || 0) * factorCaja +
+        (item.paquetes || 0) * factorPaquete +
+        (item.unidades || 0);
       lines.push(
         [
           order.date,
@@ -382,7 +402,9 @@ function handleResumenCsv(req, res, url) {
           item.name,
           item.stockText || '',
           item.cajas || 0,
+          item.paquetes || 0,
           item.unidades || 0,
+          totalUds || '',
         ]
           .map(cell)
           .join(';'),
@@ -442,6 +464,7 @@ async function handleCrearArticulo(req, res) {
     stockText: texto(body.stockText, 60) || null,
     unidad: 'ud',
     unidadesPorCaja: normalizaUnidadesPorCaja(body.unidadesPorCaja),
+    unidadesPorPaquete: normalizaUnidadesPorPaquete(body.unidadesPorPaquete),
     modoPedido: normalizaModoPedido(body.modoPedido),
     order,
     active: true,
@@ -466,6 +489,9 @@ async function handleEditarArticulo(req, res, id) {
   if (body.stockText !== undefined) article.stockText = texto(body.stockText, 60) || null;
   if (body.unidadesPorCaja !== undefined) {
     article.unidadesPorCaja = normalizaUnidadesPorCaja(body.unidadesPorCaja);
+  }
+  if (body.unidadesPorPaquete !== undefined) {
+    article.unidadesPorPaquete = normalizaUnidadesPorPaquete(body.unidadesPorPaquete);
   }
   if (body.modoPedido !== undefined) {
     article.modoPedido = normalizaModoPedido(body.modoPedido, article.modoPedido || 'ambos');

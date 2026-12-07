@@ -120,6 +120,22 @@ try {
   const muga = adminWimbledon.articles.find((a) => a.name.includes('MUGA'));
   check('vino con 6 unidades por caja', muga?.unidadesPorCaja === 6 && muga?.modoPedido === 'ambos');
 
+  const pajitas = adminWimbledon.articles.find((a) => a.name === 'PAJITAS');
+  await store.editarArticulo(pajitas.id, {
+    unidadesPorCaja: 100,
+    unidadesPorPaquete: 25,
+    modoPedido: 'ambos',
+  });
+  const savedPackages = await store.saveOrder('wimbledon', '2026-12-07', {
+    requestedBy: 'Prueba paquetes',
+    items: [{ articleId: pajitas.id, cajas: 1, paquetes: 2, unidades: 3 }],
+  });
+  check(
+    'guardar cajas, paquetes y unidades',
+    savedPackages.order?.totals?.paquetes === 2 &&
+      savedPackages.order?.items?.[0]?.unidadesPorPaquete === 25,
+  );
+
   const cat = await store.crearCategoria({ departmentId: 'cafeteria', name: 'PRUEBA', color: '#123456' });
   check('crear categoría', Boolean(cat.id) && cat.color === '#123456');
   const art = await store.crearArticulo({

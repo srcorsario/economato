@@ -8,7 +8,7 @@ Sustituye la hoja de Excel `HOJA PEDIDOS TODOS DEPART.xlsx` por una aplicación 
 - cada departamento entra con su usuario y solo ve su propio pedido;
 - cada pedido indica **quién lo realiza** (o «Sin especificar»), aunque se acceda con la contraseña
   del departamento;
-- las cantidades se indican **por cajas y por unidades**;
+- las cantidades se indican **por cajas, paquetes y unidades**;
 - solo se guardan los artículos a los que se ha añadido cantidad;
 - se pueden **añadir artículos que no estén en la lista**, solo para ese pedido;
 - se mantienen las **categorías** de cada departamento;
@@ -234,10 +234,10 @@ La hoja de pedido se genera en formato **A4** pensado para imprimir:
 - solo aparecen los artículos con cantidad;
 - los artículos manuales aparecen bajo la sección «Añadidos manualmente»;
 - la cabecera incluye **quién realiza el pedido**;
-- columnas `Producto`, `Cajas`, `Uds`, `Total uds` y `Servido` (esta última en blanco para anotar a
-  mano lo servido); el total calcula las cajas por las unidades que trae cada una (por ejemplo,
-  2 cajas de vino de 6 botellas = 12 uds); el stock teórico no se imprime, queda solo en la pantalla
-  del departamento;
+- columnas `Producto`, `Cajas`, `Paq.`, `Uds`, `Total uds` y `Servido` (esta última en blanco para
+  anotar a mano lo servido); el total calcula cajas, paquetes y unidades (por ejemplo, 2 cajas de
+  vino de 6 botellas = 12 uds, o 1 caja + 2 paquetes de 25 + 3 uds = 153 uds); el stock teórico no
+  se imprime, queda solo en la pantalla del departamento;
 - botón **Imprimir** que abre directamente el diálogo de impresión del navegador.
 
 El resumen mensual también se imprime en A4, con una tabla por departamento; el nombre del
@@ -267,8 +267,10 @@ Los artículos nuevos se añaden desde **Catálogo → Artículos → Nuevo art�
 
 - **Unidades por caja**: por ejemplo 6 en el vino, 24 en refrescos o 6 en un fardo de papel. Permite
   calcular el total real de unidades.
-- **Se pide por**: «Cajas y unidades», «Solo cajas» o «Solo unidades». Para un pincel o unas tijeras
-  se elige «Solo unidades».
+- **Unidades por paquete**: sin paquetes, 25, 50 o 100 unidades. Sirve para artículos que se piden
+  por paquetes aunque vengan dentro de una caja.
+- **Se pide por**: «Cajas, paquetes y unidades», «Solo cajas», «Solo paquetes» o «Solo unidades».
+  Para un pincel o unas tijeras se elige «Solo unidades».
 - **Stock teórico** y **categoría**.
 
 Las categorías se gestionan en la pestaña **Categorías** y tienen un **color** para diferenciar los
@@ -416,7 +418,7 @@ Modo local (servidor aislado, 78 comprobaciones):
 node tests/api.test.mjs
 ```
 
-Modo GitHub (API simulada, 29 comprobaciones):
+Modo GitHub (API simulada, 30 comprobaciones):
 
 ```bash
 node github/tests/store.test.mjs
@@ -432,8 +434,9 @@ permite.
 - **Stock teórico**: es un texto libre tomado del Excel (`2 CAJAS`, `6 BOTELLAS`, `1 PACK`…). En
   Roland Garros algunos valores venían como `2   3`; se interpretan como mínimo–máximo y se muestran
   `2 – 3`.
-- **Cajas y unidades**: no se convierte entre ambas; se suman por separado, tal y como se pidió.
-  Cada línea del pedido guarda `cajas` y `unidades`.
+- **Cajas, paquetes y unidades**: se suman por separado y el total de unidades aplica el formato de
+  cada artículo (caja × unidades/caja + paquete × unidades/paquete + unidades sueltas). Cada línea
+  del pedido guarda `cajas`, `paquetes` y `unidades`.
 - **Categorías**: se conservan las del Excel. Los artículos sin categoría se agrupan bajo
   «General»; la hoja impresa omite esa cabecera.
 - **Eventos**: la pestaña existía en el Excel pero no tenía artículos; se puede llenar desde el
@@ -445,7 +448,7 @@ permite.
 - No hay envío de correos ni notificaciones: economato ve los pedidos en cuanto se guardan.
 
 Posibles mejoras futuras: importar artículos nuevos directamente desde Excel, traspasos entre
-departamentos, unidades por caja con conversión automática, exportación a XLSX y avisos por correo.
+departamentos, exportación a XLSX y avisos por correo.
 
 ---
 

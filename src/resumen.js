@@ -39,12 +39,14 @@ export function resumenMensual({ mes, departamento = 'todos', user }) {
       pedidos: 0,
       lineas: 0,
       cajas: 0,
+      paquetes: 0,
       unidades: 0,
     };
     d.pedidos += 1;
     for (const item of order.items) {
       d.lineas += 1;
       d.cajas += item.cajas || 0;
+      d.paquetes += item.paquetes || 0;
       d.unidades += item.unidades || 0;
 
       const key = `${order.departmentId}|${item.articleId}|${item.name}`;
@@ -56,10 +58,12 @@ export function resumenMensual({ mes, departamento = 'todos', user }) {
         category: item.category || null,
         stockText: item.stockText || null,
         cajas: 0,
+        paquetes: 0,
         unidades: 0,
         pedidos: new Set(),
       };
       agg.cajas += item.cajas || 0;
+      agg.paquetes += item.paquetes || 0;
       agg.unidades += item.unidades || 0;
       agg.pedidos.add(order.id);
       artAgg.set(key, agg);
@@ -92,6 +96,7 @@ export function resumenMensual({ mes, departamento = 'todos', user }) {
     pedidos: orders.length,
     lineas: departamentos.reduce((n, d) => n + d.lineas, 0),
     cajas: departamentos.reduce((n, d) => n + d.cajas, 0),
+    paquetes: departamentos.reduce((n, d) => n + d.paquetes, 0),
     unidades: departamentos.reduce((n, d) => n + d.unidades, 0),
     articulos: articulos.length,
   };

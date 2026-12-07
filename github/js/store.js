@@ -113,13 +113,19 @@ function slugify(value) {
 }
 
 function normalizaModoPedido(value, fallback = 'ambos') {
-  return ['ambos', 'cajas', 'unidades'].includes(value) ? value : fallback;
+  return ['ambos', 'cajas', 'paquetes', 'unidades'].includes(value) ? value : fallback;
 }
 
 function normalizaUnidadesPorCaja(value) {
   if (value === '' || value === null || value === undefined) return null;
   const n = Number.parseInt(value, 10);
   return Number.isFinite(n) && n > 0 ? Math.min(n, 9999) : null;
+}
+
+function normalizaUnidadesPorPaquete(value) {
+  if (value === '' || value === null || value === undefined) return null;
+  const n = Number.parseInt(value, 10);
+  return [25, 50, 100].includes(n) ? n : null;
 }
 
 function normalizaColor(value, fallback = '#2f6b4f') {
@@ -604,6 +610,7 @@ export async function crearArticulo(body) {
       stockText: texto(body.stockText, 60) || null,
       unidad: 'ud',
       unidadesPorCaja: normalizaUnidadesPorCaja(body.unidadesPorCaja),
+      unidadesPorPaquete: normalizaUnidadesPorPaquete(body.unidadesPorPaquete),
       modoPedido: normalizaModoPedido(body.modoPedido),
       order,
       active: true,
@@ -625,6 +632,9 @@ export async function editarArticulo(id, body) {
     if (body.stockText !== undefined) article.stockText = texto(body.stockText, 60) || null;
     if (body.unidadesPorCaja !== undefined) {
       article.unidadesPorCaja = normalizaUnidadesPorCaja(body.unidadesPorCaja);
+    }
+    if (body.unidadesPorPaquete !== undefined) {
+      article.unidadesPorPaquete = normalizaUnidadesPorPaquete(body.unidadesPorPaquete);
     }
     if (body.modoPedido !== undefined) {
       article.modoPedido = normalizaModoPedido(body.modoPedido, article.modoPedido || 'ambos');
@@ -847,6 +857,7 @@ function orderTotals(order) {
   return {
     lineas: order.items.length,
     cajas: order.items.reduce((n, i) => n + (i.cajas || 0), 0),
+    paquetes: order.items.reduce((n, i) => n + (i.paquetes || 0), 0),
     unidades: order.items.reduce((n, i) => n + (i.unidades || 0), 0),
   };
 }
@@ -875,8 +886,9 @@ function buildItems(rawItems, active, categories, previous, departmentId) {
   for (const raw of Array.isArray(rawItems) ? rawItems : []) {
     const articleId = String(raw?.articleId ?? '');
     const cajas = entero(raw?.cajas);
+    const paquetes = entero(raw?.paquetes);
     const unidades = entero(raw?.unidades);
-    if (cajas + unidades <= 0) continue;
+    if (cajas + paquetes + unidades <= 0) continue;
 
     const manualName = texto(raw?.name, 120);
     const isManual = Boolean(raw?.custom) || articleId.startsWith('manual-');
@@ -894,8 +906,10 @@ function buildItems(rawItems, active, categories, previous, departmentId) {
         stockText: null,
         unidad: 'ud',
         unidadesPorCaja: null,
+        unidadesPorPaquete: null,
         modoPedido: 'ambos',
         cajas,
+        paquetes,
         unidades,
         custom: true,
       });
@@ -915,12 +929,14 @@ function buildItems(rawItems, active, categories, previous, departmentId) {
         stockText: article.stockText,
         unidad: article.unidad,
         unidadesPorCaja: article.unidadesPorCaja ?? null,
+        unidadesPorPaquete: article.unidadesPorPaquete ?? null,
         modoPedido: article.modoPedido || 'ambos',
         cajas,
+        paquetes,
         unidades,
       });
     } else if (previous.has(articleId)) {
-      chosen.set(articleId, { ...previous.get(articleId), cajas, unidades });
+      chosen.set(articleId, { ...previous.get(articleId), cajas, paquetes, unidades });
     }
   }
 
@@ -942,6 +958,7 @@ function enriquecerPedido(order, catalog) {
       return {
         ...item,
         unidadesPorCaja: item.unidadesPorCaja ?? article?.unidadesPorCaja ?? null,
+        unidadesPorPaquete: item.unidadesPorPaquete ?? article?.unidadesPorPaquete ?? null,
         modoPedido: item.modoPedido || article?.modoPedido || 'ambos',
         categoryColor: item.categoryColor ?? category?.color ?? null,
       };
@@ -1092,12 +1109,14 @@ export async function getResumen(mes, departmentFilter = 'todos') {
       pedidos: 0,
       lineas: 0,
       cajas: 0,
+      paquetes: 0,
       unidades: 0,
     };
     d.pedidos += 1;
     for (const item of order.items) {
       d.lineas += 1;
       d.cajas += item.cajas || 0;
+      d.paquetes += item.paquetes || 0;
       d.unidades += item.unidades || 0;
       const key = `${order.departmentId}|${item.articleId}|${item.name}`;
       const agg = artAgg.get(key) || {
@@ -1107,10 +1126,12 @@ export async function getResumen(mes, departmentFilter = 'todos') {
         name: item.name,
         category: item.category || null,
         cajas: 0,
+        paquetes: 0,
         unidades: 0,
         pedidos: new Set(),
       };
       agg.cajas += item.cajas || 0;
+      agg.paquetes += item.paquetes || 0;
       agg.unidades += item.unidades || 0;
       agg.pedidos.add(order.id || `${order.departmentId}-${order.date}`);
       artAgg.set(key, agg);
@@ -1146,6 +1167,7 @@ export async function getResumen(mes, departmentFilter = 'todos') {
       pedidos: orders.length,
       lineas: departamentos.reduce((n, d) => n + d.lineas, 0),
       cajas: departamentos.reduce((n, d) => n + d.cajas, 0),
+      paquetes: departamentos.reduce((n, d) => n + (d.paquetes || 0), 0),
       unidades: departamentos.reduce((n, d) => n + d.unidades, 0),
       articulos: articulos.length,
     },
@@ -1157,10 +1179,18 @@ export async function getResumenCsv(mes, departmentFilter = 'todos') {
   const data = await getResumen(mes, departmentFilter);
   const cell = (value) => `"${String(value ?? '').replaceAll('"', '""')}"`;
   const lines = [
-    ['Fecha', 'Departamento', 'Categoría', 'Producto', 'Stock teórico', 'Cajas', 'Unidades'].map(cell).join(';'),
+    ['Fecha', 'Departamento', 'Categoría', 'Producto', 'Stock teórico', 'Cajas', 'Paquetes', 'Unidades', 'Total uds']
+      .map(cell)
+      .join(';'),
   ];
   for (const order of data.pedidos) {
     for (const item of order.items) {
+      const factorCaja = Number(item.unidadesPorCaja) || 0;
+      const factorPaquete = Number(item.unidadesPorPaquete) || 0;
+      const totalUds =
+        (item.cajas || 0) * factorCaja +
+        (item.paquetes || 0) * factorPaquete +
+        (item.unidades || 0);
       lines.push(
         [
           order.date,
@@ -1169,7 +1199,9 @@ export async function getResumenCsv(mes, departmentFilter = 'todos') {
           item.name,
           item.stockText || '',
           item.cajas || 0,
+          item.paquetes || 0,
           item.unidades || 0,
+          totalUds || '',
         ]
           .map(cell)
           .join(';'),
