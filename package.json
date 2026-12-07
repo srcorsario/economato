@@ -7,7 +7,9 @@
   "scripts": {
     "start": "node server.js",
     "dev": "node --watch server.js",
-    "test": "node tests/api.test.mjs"
+    "test": "node tests/api.test.mjs && node github/tests/store.test.mjs",
+    "test:local": "node tests/api.test.mjs",
+    "test:github": "node github/tests/store.test.mjs"
   },
   "engines": {
     "node": ">=20"

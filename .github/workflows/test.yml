@@ -12,5 +12,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - name: Pruebas de integración
+      - name: Pruebas del servidor local
         run: node tests/api.test.mjs
+      - name: Pruebas del almacén GitHub
+        run: node github/tests/store.test.mjs

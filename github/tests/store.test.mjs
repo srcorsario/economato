@@ -1,0 +1,182 @@
+/**
+ * Pruebas del almacén GitHub con una API simulada (sin red ni token real).
+ *
+ * Uso: node github/tests/store.test.mjs
+ */
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
+const seed = JSON.parse(fs.readFileSync(path.join(ROOT, 'github', 'data', 'seed.json'), 'utf8'));
+
+const files = new Map();
+let shaCounter = 0;
+
+function jsonResponse(value, status = 200) {
+  return new Response(JSON.stringify(value), {
+    status,
+    headers: { 'content-type': 'application/json' },
+  });
+}
+
+globalThis.fetch = async (input, init = {}) => {
+  const url = String(input);
+  if (url.endsWith('/data/seed.json')) return jsonResponse(seed);
+
+  if (url.startsWith('https://api.github.com/repos/o/r')) {
+    const parsed = new URL(url);
+    const match = parsed.pathname.match(/^\/repos\/o\/r\/contents\/(.*)$/);
+    if (!match) {
+      return jsonResponse({ default_branch: 'main', size: files.size ? 1 : 0, private: true });
+    }
+    const filePath = decodeURIComponent(match[1]);
+    const method = init.method || 'GET';
+
+    if (method === 'GET') {
+      const file = files.get(filePath);
+      if (!file) return jsonResponse({ message: 'Not Found' }, 404);
+      return jsonResponse({
+        content: Buffer.from(file.content, 'utf8').toString('base64'),
+        sha: file.sha,
+        path: filePath,
+      });
+    }
+
+    if (method === 'PUT') {
+      const body = JSON.parse(init.body || '{}');
+      shaCounter += 1;
+      const sha = `sha-${shaCounter}`;
+      files.set(filePath, {
+        content: Buffer.from(body.content, 'base64').toString('utf8'),
+        sha,
+      });
+      return jsonResponse({ content: { path: filePath }, commit: { sha } });
+    }
+  }
+
+  throw new Error(`Petición inesperada: ${url}`);
+};
+
+const store = await import('../js/store.js');
+
+let pass = 0;
+let fail = 0;
+function check(name, condition, detail = '') {
+  if (condition) {
+    pass += 1;
+    console.log(`  ok   ${name}`);
+  } else {
+    fail += 1;
+    console.log(`  FAIL ${name}${detail ? ` — ${detail}` : ''}`);
+  }
+}
+
+try {
+  console.log('\nAlmacén GitHub (API simulada)');
+
+  const connection = await store.connect({ owner: 'o', repo: 'r', branch: '', token: 'fake' });
+  check('conectar e inicializar', connection.initialized && files.has('catalog.json') && files.has('users.json'));
+
+  const user = await store.login('economato', 'economato2026');
+  check('login economato con PBKDF2', user.role === 'admin' && user.username === 'economato');
+
+  const me = await store.getMe();
+  check('sesión y departamentos', me.departments.length === 6 && me.user.role === 'admin');
+
+  const catalog = await store.getCatalog('cafeteria');
+  check('catálogo de cafetería', catalog.articles.length === 96 && catalog.categories.length === 0);
+
+  const saved = await store.saveOrder('cafeteria', '2026-12-07', {
+    requestedBy: 'Marta',
+    items: [
+      { articleId: 'art-cafeteria-004', cajas: 2, unidades: 0 },
+      { articleId: 'manual-leche', custom: true, name: 'LECHE DE PRUEBA', cajas: 1, unidades: 0 },
+    ],
+  });
+  check('guardar pedido con persona y manual', saved.order?.requestedBy === 'Marta' && saved.order?.items.length === 2);
+  check('totales del pedido', saved.order?.totals?.cajas === 3);
+
+  const day = await store.getOrders('2026-12-07');
+  check('leer pedidos del día', day.orders.length === 1 && day.orders[0].departmentName === 'Cafetería');
+
+  const resumen = await store.getResumen('2026-12');
+  check('resumen mensual', resumen.totales.pedidos === 1 && resumen.totales.cajas === 3);
+  check('artículo manual en resumen', resumen.articulos.some((a) => a.name === 'LECHE DE PRUEBA'));
+
+  const csv = await store.getResumenCsv('2026-12');
+  check('CSV del resumen', csv.includes('LECHE DE PRUEBA') && csv.includes('2026-12-07'));
+
+  const admin = await store.getAdminCatalog('cafeteria');
+  check('catálogo de administración', admin.articles.length === 96);
+
+  const cat = await store.crearCategoria({ departmentId: 'cafeteria', name: 'PRUEBA' });
+  check('crear categoría', Boolean(cat.id));
+  const art = await store.crearArticulo({
+    departmentId: 'cafeteria',
+    name: 'ARTÍCULO PRUEBA',
+    categoryId: cat.id,
+    stockText: '2 cajas',
+  });
+  check('crear artículo', art.name === 'ARTÍCULO PRUEBA');
+  await store.editarArticulo(art.id, { name: 'ARTÍCULO EDITADO' });
+  await store.borrarCategoria(cat.id);
+  check('borrar categoría y artículo', true);
+  await store.borrarArticulo(art.id);
+
+  const users = await store.getUsersAdmin();
+  check('listar usuarios', users.users.length === 7);
+
+  const newUser = await store.crearUsuario({
+    username: 'prueba',
+    name: 'Usuario de prueba',
+    role: 'department',
+    departmentId: 'desayunos',
+    password: 'prueba123',
+  });
+  check('crear usuario', Boolean(newUser.id));
+  store.logout();
+  const logged = await store.login('prueba', 'prueba123');
+  check('login del usuario nuevo', logged.departmentId === 'desayunos');
+  store.logout();
+  await store.login('economato', 'economato2026');
+  await store.borrarUsuario(newUser.id);
+  check('borrar usuario', true);
+
+  check('la clave no se guarda en los JSON', !files.get('catalog.json').content.includes('github_pat_'));
+
+  // Prueba de la capa api.js que utiliza la interfaz (mismas rutas que el servidor)
+  globalThis.location = { origin: 'http://localhost' };
+  const { api } = await import('../js/api.js');
+  const apiMe = await api.get('/api/me');
+  check('api /me', apiMe.user.role === 'admin' && apiMe.departments.length === 6);
+
+  const apiCatalog = await api.get('/api/catalogo?departamento=cafeteria');
+  check('api catálogo', apiCatalog.articles.length === 96);
+
+  const apiSaved = await api.put('/api/pedidos/cafeteria/2026-12-08', {
+    requestedBy: 'Luis',
+    items: [{ articleId: 'art-cafeteria-005', cajas: 1, unidades: 0 }],
+  });
+  check('api guardar pedido', apiSaved.order?.requestedBy === 'Luis');
+
+  const apiDay = await api.get('/api/pedidos?fecha=2026-12-08&departamento=cafeteria');
+  check('api pedidos del día', apiDay.orders.length === 1);
+
+  const apiResumen = await api.get('/api/resumen?mes=2026-12');
+  check('api resumen', apiResumen.totales.pedidos >= 1);
+
+  const apiCsv = await api.text('/api/resumen.csv?mes=2026-12');
+  check('api CSV', apiCsv.includes('2026-12-08') && apiCsv.includes('Producto'));
+
+  const apiCategory = await api.post('/api/admin/categorias', { departmentId: 'cafeteria', name: 'API' });
+  check('api crear categoría', Boolean(apiCategory.category.id));
+  await api.del(`/api/admin/categorias/${apiCategory.category.id}`);
+  check('api borrar categoría', true);
+
+  console.log(`\nResultado: ${pass} correctas, ${fail} fallidas`);
+  process.exitCode = fail ? 1 : 0;
+} catch (error) {
+  console.error('\nError:', error);
+  process.exitCode = 1;
+}

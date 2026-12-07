@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#173b2c" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-title" content="Economato" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'self'; connect-src 'self' https://api.github.com; img-src 'self' data:; style-src 'self' 'unsafe-inline'; script-src 'self'; base-uri 'none'; form-action 'self'"
+    />
+    <title>Entrar · Economato</title>
+    <link rel="icon" href="favicon.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="icon-180.png" />
+    <link rel="manifest" href="manifest.webmanifest" />
+    <link rel="stylesheet" href="css/app.css" />
+  </head>
+  <body class="login-page">
+    <div class="login-shell">
+      <section class="login-brand">
+        <div class="login-brand-inner">
+          <div class="login-logo">
+            <span class="brand-mark">E</span>
+            <div>
+              <strong>ECONOMATO</strong>
+              <span class="sub">Pedidos internos</span>
+            </div>
+          </div>
+          <h1>El pedido de cada día, <em>sin papeles</em>.</h1>
+          <p>
+            Cada departamento prepara su pedido y economato lo recibe al momento. Los datos se
+            guardan en un repositorio privado de GitHub.
+          </p>
+          <ul class="login-points">
+            <li><span class="tick">✓</span> Cantidades por cajas o unidades</li>
+            <li><span class="tick">✓</span> Hoja del día lista para imprimir</li>
+            <li><span class="tick">✓</span> Sumatorio mensual de todo lo pedido</li>
+          </ul>
+        </div>
+        <div class="login-foot">Pedidos internos de economato · Uso exclusivo del personal del club</div>
+      </section>
+
+      <section class="login-panel">
+        <div class="login-card">
+          <div id="setup-panel" class="hidden">
+            <h2>Conectar con GitHub</h2>
+            <p>Configura una sola vez este dispositivo con el repositorio privado de datos.</p>
+
+            <div id="setup-error" class="form-error" role="alert"></div>
+
+            <form id="setup-form">
+              <div class="field">
+                <label for="setup-repo">Repositorio de datos</label>
+                <input id="setup-repo" name="repo" value="srcorsario/economato-data" placeholder="usuario/repositorio" autocomplete="off" spellcheck="false" required />
+              </div>
+              <div class="field">
+                <label for="setup-branch">Rama</label>
+                <input id="setup-branch" name="branch" placeholder="main (por defecto)" autocomplete="off" spellcheck="false" />
+              </div>
+              <div class="field">
+                <label for="setup-token">Clave de GitHub</label>
+                <input id="setup-token" name="token" type="password" placeholder="github_pat_..." autocomplete="off" spellcheck="false" required />
+              </div>
+              <button class="btn" id="setup-submit" type="submit">Conectar</button>
+            </form>
+
+            <p class="login-help">
+              La clave se guarda <strong>solo en este navegador</strong>, nunca en el repositorio.
+              Debe ser una clave fine-grained con permiso <strong>Contents: Read and write</strong>
+              sobre el repositorio de datos.
+            </p>
+          </div>
+
+          <div id="login-panel" class="hidden">
+            <h2>Entrar</h2>
+            <p>Accede con el usuario de tu departamento.</p>
+            <p id="config-info" class="config-info"></p>
+
+            <div id="login-error" class="form-error" role="alert"></div>
+
+            <form id="login-form">
+              <div class="field">
+                <label for="username">Usuario</label>
+                <input id="username" name="username" autocomplete="username" autocapitalize="none" spellcheck="false" required />
+              </div>
+              <div class="field">
+                <label for="password">Contraseña</label>
+                <input id="password" name="password" type="password" autocomplete="current-password" required />
+              </div>
+              <button class="btn" id="login-submit" type="submit">Entrar</button>
+            </form>
+
+            <p class="login-help">
+              ¿No recuerdas tu contraseña? Pídele al personal de economato que te la restablezca
+              desde la sección <strong>Usuarios</strong>.
+            </p>
+            <button type="button" id="change-config" class="link-button">Cambiar conexión de GitHub</button>
+          </div>
+        </div>
+      </section>
+    </div>
+    <script type="module" src="js/login.js"></script>
+  </body>
+</html>

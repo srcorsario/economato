@@ -17,6 +17,13 @@ Sustituye la hoja de Excel `HOJA PEDIDOS TODOS DEPART.xlsx` por una aplicación 
 
 El Excel original no se modifica: se utilizó únicamente para generar el catálogo inicial.
 
+Hay dos formas de usarla:
+
+- **GitHub Pages (sin servidor)**: la web se publica en GitHub Pages y guarda los datos como JSON en
+  un repositorio privado de GitHub. Es la versión pensada para el club.
+- **Local con Node**: la app se ejecuta en un ordenador con Node y guarda los datos en
+  `data/db.json`. Sirve como versión de desarrollo o para trabajar sin Internet.
+
 ---
 
 ## Capturas
@@ -38,7 +45,82 @@ El Excel original no se modifica: se utilizó únicamente para generar el catál
 
 ---
 
-## Puesta en marcha
+## Uso en GitHub Pages (sin servidor)
+
+La versión de Pages es estática: no ejecuta `server.js`. Lee y escribe los datos directamente en
+GitHub mediante la API, usando una clave guardada **solo en cada navegador**.
+
+### 1. Repositorio privado de datos
+
+Crea un repositorio **privado** llamado `economato-data` en la misma cuenta (`srcorsario`). Puede
+estar vacío: la primera conexión crea dentro:
+
+```
+catalog.json                       Catálogo de departamentos, categorías y artículos
+users.json                         Usuarios y contraseñas cifradas
+orders/2026-12/cafeteria.json      Pedidos de cafetería de diciembre
+orders/2026-12/roland-garros.json  ...
+```
+
+Los pedidos se guardan por departamento y mes, así dos personas no se pisan al guardar.
+
+### 2. API key
+
+Crea una **fine-grained personal access token**:
+
+- acceso solo al repositorio `economato-data`;
+- permiso **Contents: Read and write**;
+- **Metadata: Read-only** (obligatorio);
+- caducidad recomendada: 90 días.
+
+La clave **no se escribe en el repositorio**. Se pega una vez en cada tablet/ordenador y se guarda
+en el `localStorage` de ese navegador. Si se pierde una tablet, se revoca la clave desde GitHub y se
+configura otra.
+
+### 3. Publicar la web
+
+El repositorio `economato` ya contiene la web en la carpeta `github/`. En GitHub:
+
+1. **Settings → Pages**.
+2. Source: **Deploy from a branch**.
+3. Branch: **main** y carpeta **/ (root)**.
+4. Guarda.
+
+El archivo `index.html` de la raíz redirige a la aplicación:
+
+```
+https://srcorsario.github.io/economato/  →  https://srcorsario.github.io/economato/github/
+```
+
+### 4. Configurar cada dispositivo
+
+1. Abre `https://srcorsario.github.io/economato/`.
+2. En la pantalla **Conectar con GitHub**:
+   - Repositorio: `srcorsario/economato-data`
+   - Rama: dejar vacío (usa la rama por defecto)
+   - Clave: pega la API key
+3. Pulsa **Conectar**. La primera vez crea `catalog.json` y `users.json` con los 612 artículos y
+   los usuarios por defecto.
+4. Entra con el usuario del departamento.
+
+En cada tablet hay que repetir solo los pasos 1, 2 y 3. La sesión y la clave quedan guardadas en ese
+navegador. El botón **Cambiar conexión de GitHub** permite sustituir la clave o el repositorio.
+
+Los usuarios y contraseñas por defecto son los mismos de la tabla de más abajo. Cámbialos desde
+**Catálogo → Usuarios** en cuanto esté configurado.
+
+### 5. Seguridad
+
+- La web es pública, pero **los datos están en un repositorio privado**.
+- La clave tiene permiso de escritura sobre los datos y se guarda en el navegador: es una llave
+  maestra de ese dispositivo. No la compartas ni la subas al repositorio.
+- El login se comprueba en el navegador. Es adecuado para un club con dispositivos controlados, no
+  para Internet abierta con usuarios desconocidos.
+- Si caduca la clave, la app avisa; hay que generar otra y pulsar **Cambiar conexión de GitHub**.
+
+---
+
+## Puesta en marcha en local (modo Node)
 
 Requisitos: **Node.js 20 o superior** (probado con Node 22 y 26). No hay dependencias que instalar.
 
@@ -220,16 +302,16 @@ El repositorio ya está preparado: `data/db.json`, las copias y los archivos tem
 `.gitignore`.
 
 ```bash
-git init
 git add .
-git commit -m "Pedidos de economato"
-git branch -M main
-git remote add origin https://github.com/TU-USUARIO/economato-pedidos.git
+git commit -m "Versión GitHub Pages y mejoras"
 git push -u origin main
 ```
 
-No hay que subir la base de datos real ni las contraseñas: los usuarios se crean con las
-contraseñas por defecto al arrancar por primera vez, y se cambian desde la aplicación.
+Al subir, GitHub Pages publica el repositorio. El `index.html` de la raíz redirige a `github/`, que
+es la aplicación estática. Comprueba en **Settings → Pages** que la fuente sea **main / (root)**.
+
+No hay que subir la base de datos real ni las contraseñas del modo local: los usuarios de GitHub se
+crean con las contraseñas por defecto al configurar la app y se cambian desde la aplicación.
 
 El commit inicial de este repositorio se ha creado con una identidad genérica
 (`Economato <economato@local>`). Antes de publicar, ajusta la tuya para que GitHub te atribuya los
@@ -243,9 +325,9 @@ git commit --amend --reset-author --no-edit
 
 ---
 
-## Despliegue
+## Despliegue del modo local (Node)
 
-La aplicación es un único proceso Node sin dependencias. Necesita un **disco persistente** para
+La versión local es un único proceso Node sin dependencias. Necesita un **disco persistente** para
 `data/` (o `DATA_DIR`), porque guarda los pedidos en un fichero JSON.
 
 ### Docker
@@ -273,7 +355,16 @@ Las sesiones se guardan en memoria: al reiniciar el servidor hay que volver a en
 
 ```
 economato-app/
-├── server.js                  Servidor HTTP (estático, API e impresión)
+├── index.html                 Redirección a la app de GitHub Pages
+├── github/                    Versión estática para GitHub Pages
+│   ├── index.html             Aplicación
+│   ├── login.html             Conexión con GitHub y login
+│   ├── print.html             Hojas A4 en el navegador
+│   ├── css/                   Estilos de pantalla e impresión
+│   ├── js/                    store, api, app, ui, login y print-page
+│   ├── data/seed.json         Catálogo y usuarios iniciales (PBKDF2)
+│   └── tests/store.test.mjs   Pruebas con una API de GitHub simulada
+├── server.js                  Servidor HTTP del modo local
 ├── src/
 │   ├── api.js                 Endpoints JSON
 │   ├── auth.js                Sesiones y contraseñas (scrypt)
@@ -282,16 +373,16 @@ economato-app/
 │   ├── resumen.js             Agregación mensual
 │   └── util.js                Utilidades y formato
 ├── public/
-│   ├── index.html             Aplicación (SPA)
+│   ├── index.html             Aplicación del modo local
 │   ├── login.html
-│   ├── manifest.webmanifest   Icono e instalación en tablet
+│   ├── manifest.webmanifest
 │   ├── css/app.css
 │   └── js/                    app, api, ui, login y print
-├── data/seed.json             Catálogo inicial (612 artículos)
+├── data/seed.json             Catálogo inicial del modo local (612 artículos)
 ├── herramientas/
 │   ├── generar_seed.py        Regenera el catálogo desde el Excel
 │   └── resetear-password.mjs  Restablece contraseñas por consola
-├── tests/api.test.mjs         Pruebas de integración (servidor aislado)
+├── tests/api.test.mjs         Pruebas del servidor local
 ├── Dockerfile
 └── iniciar.bat
 ```
@@ -300,15 +391,20 @@ economato-app/
 
 ## Pruebas
 
+Modo local (servidor aislado, 78 comprobaciones):
+
 ```bash
 node tests/api.test.mjs
 ```
 
-(o `npm test`, si la política de PowerShell lo permite).
+Modo GitHub (API simulada, 27 comprobaciones):
 
-Arranca un servidor aislado con un directorio temporal y un puerto aleatorio, ejecuta 78
-comprobaciones (login, permisos, guardado, impresión, resumen, CSV, catálogo, usuarios y estáticos)
-y lo apaga al terminar.
+```bash
+node github/tests/store.test.mjs
+```
+
+También se pueden ejecutar con `npm test` o `npm run test:github`, si la política de PowerShell lo
+permite.
 
 ---
 
@@ -336,6 +432,8 @@ departamentos, unidades por caja con conversión automática, exportación a XLS
 
 ## Seguridad
 
+### Modo local (Node)
+
 - Contraseñas con `scrypt` y sal aleatoria; nunca se guardan en claro.
 - Sesiones con cookie `HttpOnly`, `SameSite=Lax` y caducidad de 12 horas.
 - Límite de intentos de login por usuario/IP.
@@ -343,3 +441,13 @@ departamentos, unidades por caja con conversión automática, exportación a XLS
 - Cabeceras `Content-Security-Policy`, `X-Frame-Options` y `X-Content-Type-Options`.
 - Pensada para uso interno en la red del club o detrás de HTTPS. Si se publica en Internet, cambia
   las contraseñas por defecto y activa `COOKIE_SECURE=1`.
+
+### Modo GitHub Pages
+
+- Los datos están en un repositorio **privado**; la web pública no los expone.
+- La API key se guarda solo en el navegador de cada dispositivo; **nunca** en el repositorio.
+- Contraseñas con PBKDF2-SHA256 y sal aleatoria.
+- HTTPS obligatorio (GitHub Pages lo proporciona).
+- El login se valida en el navegador: es una barrera de uso, no una seguridad fuerte frente a alguien
+  que tenga la API key de un dispositivo. Si se pierde una tablet, revoca la clave en GitHub.
+- Para uso interno del club con dispositivos controlados.
