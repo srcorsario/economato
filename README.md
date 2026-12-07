@@ -225,7 +225,8 @@ vistas **Día**, **Resumen** y **Catálogo**, que mantienen el diseño de escrit
 ### Economato
 
 - **Día**: pedidos de todos los departamentos para la fecha elegida, con filtro por departamento.
-  Cada pedido se puede imprimir por separado o todos juntos.
+  Incluye un **calendario del mes** que marca con color y un punto los días que tienen pedido; al
+  pulsar un día se abre. Cada pedido se puede imprimir por separado o todos juntos.
 - **Resumen**: sumatorio del mes por departamento y por artículo, con número de veces que se ha
   pedido cada referencia. Incluye la tabla **Pedidos guardados** con la fecha, quién lo hizo,
   artículos, cajas, paquetes, unidades y notas; cada fila se puede abrir con **Ver**. Se puede

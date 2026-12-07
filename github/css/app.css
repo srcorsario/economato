@@ -2318,3 +2318,23 @@ table.admin-table .actions {
 .month-order span { font-size: 11.5px; color: var(--muted); }
 .month-order:hover { background: #fbf8f1; }
 .month-order.is-current { background: #f7faf6; box-shadow: inset 3px 0 0 var(--accent); }
+
+.day-calendar { margin: 0 0 16px; padding: 12px 14px; }
+.cal-head { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; margin-bottom: 8px; }
+.cal-head strong { font-size: 14px; color: var(--brand); }
+.cal-head span { font-size: 11.5px; color: var(--muted); }
+.cal-dows, .cal-grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; }
+.cal-dows { margin-bottom: 4px; }
+.cal-dows span { text-align: center; font-size: 10px; font-weight: 700; color: var(--muted); letter-spacing: .08em; }
+.cal-day, .cal-empty { height: 34px; }
+.cal-day { position: relative; border: 1px solid transparent; border-radius: 8px; background: var(--surface-2); color: var(--ink); font: inherit; font-size: 12.5px; cursor: pointer; }
+.cal-day:hover { border-color: var(--line-strong); }
+.cal-day.has-orders { background: #e8f1eb; border-color: #bcd3c4; color: var(--brand); font-weight: 700; }
+.cal-day.has-orders::after { content: ""; position: absolute; bottom: 4px; left: 50%; width: 5px; height: 5px; border-radius: 50%; background: var(--accent); transform: translateX(-50%); }
+.cal-day.is-selected { background: var(--brand); border-color: var(--brand); color: #fff; }
+.cal-day.is-selected::after { background: #fff; }
+.cal-count { position: absolute; top: 1px; right: 3px; font-style: normal; font-size: 8px; font-weight: 700; color: var(--accent); }
+.cal-day.is-selected .cal-count { color: var(--gold); }
+.cal-legend { display: flex; align-items: center; gap: 6px; margin-top: 8px; font-size: 10.5px; color: var(--muted); }
+.cal-legend-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--accent); }
+

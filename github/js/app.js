@@ -19,6 +19,7 @@ const state = {
   dirty: false,
   saving: false,
   dia: null,
+  diaMonthOrders: [],
   diaDept: 'todos',
   resumen: null,
   resumenDept: 'todos',
@@ -939,15 +940,51 @@ async function loadDia() {
   viewEl.innerHTML = loadingHtml('Cargando pedidos del día…');
 
   try {
-    const data = await api.get(
-      `/api/pedidos?fecha=${state.date}&departamento=${encodeURIComponent(state.diaDept)}`,
-    );
+    const month = state.date.slice(0, 7);
+    const [data, monthData] = await Promise.all([
+      api.get(`/api/pedidos?fecha=${state.date}&departamento=${encodeURIComponent(state.diaDept)}`),
+      api.get(`/api/resumen?mes=${month}&departamento=${encodeURIComponent(state.diaDept)}`),
+    ]);
     if (state.view !== 'dia') return;
     state.dia = data;
+    state.diaMonthOrders = monthData.pedidos || [];
     renderDia();
   } catch (error) {
     viewEl.innerHTML = errorHtml(error);
   }
+}
+
+function renderCalendarioDia() {
+  const month = state.date.slice(0, 7);
+  const [year, monthNumber] = month.split('-').map(Number);
+  const first = new Date(Date.UTC(year, monthNumber - 1, 1));
+  const daysInMonth = new Date(Date.UTC(year, monthNumber, 0)).getUTCDate();
+  const offset = (first.getUTCDay() + 6) % 7;
+  const counts = new Map();
+  for (const order of state.diaMonthOrders || []) {
+    counts.set(order.date, (counts.get(order.date) || 0) + 1);
+  }
+  const monthLabel = ui.fmtMes(month);
+  const monthTitle = monthLabel.charAt(0).toUpperCase() + monthLabel.slice(1);
+  const cells = [];
+  for (let i = 0; i < offset; i += 1) cells.push('<span class="cal-empty"></span>');
+  for (let day = 1; day <= daysInMonth; day += 1) {
+    const date = `${month}-${String(day).padStart(2, '0')}`;
+    const count = counts.get(date) || 0;
+    const selected = date === state.date;
+    cells.push(`<button type="button" class="cal-day ${count ? 'has-orders' : ''} ${selected ? 'is-selected' : ''}" data-action="abrir-dia" data-date="${date}" title="${count ? `${count} pedido${count === 1 ? '' : 's'}` : 'Sin pedidos'}">
+      <span>${day}</span>${count ? `<i class="cal-count">${count}</i>` : ''}
+    </button>`);
+  }
+  return `<div class="panel day-calendar">
+    <div class="cal-head">
+      <strong>${ui.esc(monthTitle)}</strong>
+      <span>${counts.size} día${counts.size === 1 ? '' : 's'} con pedido</span>
+    </div>
+    <div class="cal-dows">${['L', 'M', 'X', 'J', 'V', 'S', 'D'].map((d) => `<span>${d}</span>`).join('')}</div>
+    <div class="cal-grid">${cells.join('')}</div>
+    <div class="cal-legend"><span class="cal-legend-dot"></span> Días con pedido</div>
+  </div>`;
 }
 
 function renderDia() {
@@ -999,6 +1036,8 @@ function renderDia() {
       <div class="toolbar-spacer"></div>
       <div class="toolbar-meta">Solo se muestran artículos con cantidad</div>
     </div>
+
+    ${renderCalendarioDia()}
 
     ${
       orders.length
@@ -1834,6 +1873,7 @@ function onViewClick(event) {
   if (state.view === 'dia') {
     if (action === 'prev-day') return cambiarFecha(desplazarDia(state.date, -1));
     if (action === 'next-day') return cambiarFecha(desplazarDia(state.date, 1));
+    if (action === 'abrir-dia') return cambiarFecha(target.dataset.date);
   }
 
   if (state.view === 'resumen' && action === 'csv') {
