@@ -11,6 +11,8 @@ Sustituye la hoja de Excel `HOJA PEDIDOS TODOS DEPART.xlsx` por una aplicación 
 - las cantidades se indican **por cajas, paquetes y unidades**;
 - solo se guardan los artículos a los que se ha añadido cantidad;
 - se pueden **añadir artículos que no estén en la lista**, solo para ese pedido;
+- cada artículo puede llevar una **nota** para ese pedido, y el pedido puede llevar **Notas para
+  economato** al final;
 - se mantienen las **categorías** de cada departamento;
 - economato imprime la **hoja del día** con los artículos pedidos y una columna `SERVIDO` en blanco;
 - al final de mes hay un **sumatorio** de todo lo pedido, con exportación a CSV.
@@ -209,6 +211,10 @@ La pantalla de pedido está preparada para hacerse desde una tablet:
 - barra **Guardar pedido** fija abajo, siempre accesible;
 - navegación, buscador y selector de fecha adaptados a pantallas táctiles;
 - en horizontal la cabecera se compacta para dejar más sitio a la lista;
+- en móvil los controles de cantidad y la barra de guardado se reducen para no tapar la lista;
+- **nota por artículo**: botón **Nota** en cada artículo; solo se guarda si se escribe algo;
+- **Notas para economato** al final del pedido, opcionales;
+- **Guardar cambios** para corregir un pedido ya guardado y **Eliminar pedido** para borrarlo;
 - icono e instalación como acceso directo (Safari: *Compartir → Añadir a pantalla de inicio*).
 
 La tablet solo muestra el pedido de su departamento. Economato trabaja desde el ordenador con las
@@ -233,6 +239,8 @@ La hoja de pedido se genera en formato **A4** pensado para imprimir:
 - las categorías se mantienen como filas de sección;
 - solo aparecen los artículos con cantidad;
 - los artículos manuales aparecen bajo la sección «Añadidos manualmente»;
+- las notas de cada artículo aparecen en pequeño bajo su nombre, y las **Notas para economato**
+  al final de la hoja;
 - la cabecera incluye **quién realiza el pedido**;
 - columnas `Producto`, `Cajas`, `Paq.`, `Uds`, `Total uds` y `Servido` (esta última en blanco para
   anotar a mano lo servido); el total calcula cajas, paquetes y unidades (por ejemplo, 2 cajas de

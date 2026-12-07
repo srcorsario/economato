@@ -943,6 +943,7 @@ function buildItems(rawItems, active, categories, previous, departmentId, sumarR
     const cajas = entero(raw?.cajas);
     const paquetes = entero(raw?.paquetes);
     const unidades = entero(raw?.unidades);
+    const note = texto(raw?.note, 200);
     if (cajas + paquetes + unidades <= 0) continue;
 
     const manualName = texto(raw?.name, 120);
@@ -963,6 +964,7 @@ function buildItems(rawItems, active, categories, previous, departmentId, sumarR
         unidadesPorCaja: null,
         unidadesPorPaquete: null,
         modoPedido: 'ambos',
+        note: note || null,
         cajas,
         paquetes,
         unidades,
@@ -986,12 +988,13 @@ function buildItems(rawItems, active, categories, previous, departmentId, sumarR
         unidadesPorCaja: article.unidadesPorCaja ?? null,
         unidadesPorPaquete: article.unidadesPorPaquete ?? null,
         modoPedido: article.modoPedido || 'ambos',
+        note: note || null,
         cajas,
         paquetes,
         unidades,
       });
     } else if (previous.has(articleId)) {
-      chosen.set(articleId, { ...previous.get(articleId), cajas, paquetes, unidades });
+      chosen.set(articleId, { ...previous.get(articleId), note: note || null, cajas, paquetes, unidades });
     }
   }
 
@@ -1068,6 +1071,7 @@ export async function saveOrder(departmentId, fecha, body) {
     catalog.categories.filter((c) => c.departmentId === departmentId).map((c) => [c.id, c]),
   );
   const requestedBy = texto(body?.requestedBy, 80);
+  const notes = texto(body?.notes, 500);
   const month = monthOf(fecha);
   const path = monthPath(departmentId, month);
 
@@ -1097,6 +1101,7 @@ export async function saveOrder(departmentId, fecha, body) {
       date: fecha,
       departmentId,
       requestedBy,
+      notes,
       createdAt: existing?.createdAt || now,
       createdBy: existing?.createdBy || user.username,
       updatedAt: now,
@@ -1239,7 +1244,7 @@ export async function getResumenCsv(mes, departmentFilter = 'todos') {
   const data = await getResumen(mes, departmentFilter);
   const cell = (value) => `"${String(value ?? '').replaceAll('"', '""')}"`;
   const lines = [
-    ['Fecha', 'Departamento', 'Categoría', 'Producto', 'Stock teórico', 'Cajas', 'Paquetes', 'Unidades', 'Total uds']
+    ['Fecha', 'Departamento', 'Categoría', 'Producto', 'Stock teórico', 'Cajas', 'Paquetes', 'Unidades', 'Total uds', 'Nota artículo', 'Notas pedido']
       .map(cell)
       .join(';'),
   ];
@@ -1264,6 +1269,8 @@ export async function getResumenCsv(mes, departmentFilter = 'todos') {
           item.paquetes || 0,
           item.unidades || 0,
           totalUds || '',
+          item.note || '',
+          order.notes || '',
         ]
           .map(cell)
           .join(';'),

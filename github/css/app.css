@@ -2185,3 +2185,123 @@ table.admin-table .actions {
 }
 
 .unify-actions .btn { margin-top: 0; }
+
+/* ---------------------------------------------------------------- notas y móvil */
+
+.note-btn {
+  border: 0;
+  background: transparent;
+  padding: 0;
+  color: var(--muted);
+  font: inherit;
+  font-size: 11px;
+  font-weight: 600;
+  cursor: pointer;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.note-btn.has-note { color: var(--accent); }
+
+.art-note {
+  margin: 6px 0 0;
+  padding: 5px 8px;
+  border-left: 2px solid var(--accent);
+  background: #f7faf6;
+  color: #3d453f;
+  font-size: 12px;
+  font-style: italic;
+  line-height: 1.35;
+}
+
+.order-notes { margin: 16px 0; padding: 0; }
+.order-notes summary { padding: 12px 16px; cursor: pointer; font-weight: 700; color: var(--brand); font-size: 13px; }
+.order-notes textarea {
+  display: block;
+  width: calc(100% - 32px);
+  margin: 0 16px 8px;
+  min-height: 70px;
+  resize: vertical;
+  border: 1px solid var(--line-strong);
+  border-radius: 8px;
+  padding: 9px 10px;
+  font: inherit;
+  font-size: 14px;
+  color: var(--ink);
+  background: #fff;
+}
+.order-notes .hint { padding: 0 16px 12px; margin: 0; }
+
+@media (max-width: 640px) {
+  .art-row { grid-template-columns: 1fr 1fr; gap: 6px 10px; padding: 9px 12px; }
+  .art-row.single-qty { grid-template-columns: 1fr; }
+  .art-row.three-qty { grid-template-columns: 1fr 1fr 1fr; }
+  .art-main { grid-column: 1 / -1; }
+  .qty-label { text-align: left; font-size: 10px; }
+  .stepper { width: 100%; height: 38px; }
+  .step { width: 32px; height: 38px; font-size: 18px; }
+  .qty-input { flex: 1; height: 38px; font-size: 16px; }
+  .qty-box { gap: 3px; }
+  .savebar { padding: 9px 10px; gap: 7px 8px; border-radius: 14px; }
+  .savebar-info { flex: 1 1 100%; display: flex; align-items: baseline; gap: 8px; }
+  .savebar-info small { display: none; }
+  .savebar-totals { order: 2; width: 100%; gap: 5px; }
+  .savebar .spacer { display: none; }
+  .savebar .btn { padding: 8px 9px; font-size: 12px; }
+  .savebar .btn[data-action="guardar"] { flex: 1; }
+  .view { padding-bottom: 160px; }
+  .order-notes summary { padding: 10px 12px; }
+  .order-notes textarea { width: calc(100% - 24px); margin: 0 12px 8px; }
+  .order-notes .hint { padding: 0 12px 10px; }
+}
+
+@media (orientation: landscape) and (max-height: 520px) {
+  .topbar { padding-top: 4px; padding-bottom: 4px; }
+  .view { padding-top: 8px; padding-bottom: 92px; }
+  .savebar { padding: 6px 10px; gap: 6px; }
+  .savebar-info { flex: 0 1 auto; display: flex; align-items: baseline; gap: 6px; }
+  .savebar-info small { display: none; }
+  .savebar-totals { order: 0; width: auto; gap: 4px; }
+  .savebar .spacer { display: block; flex: 1; }
+  .savebar .btn { padding: 6px 8px; font-size: 11px; }
+  .savebar .chip { padding: 3px 7px; }
+}
+
+.item-note {
+  margin-top: 2px;
+  font-size: 11.5px;
+  font-style: italic;
+  color: var(--muted);
+}
+
+.order-note {
+  margin: 10px 14px 0;
+  padding: 8px 10px;
+  border-left: 2px solid var(--accent);
+  background: #f7faf6;
+  font-size: 12.5px;
+  color: #3d453f;
+  white-space: pre-wrap;
+}
+
+@media (max-width: 520px) {
+  .brand-text { display: none; }
+  .brand-mark { width: 34px; height: 34px; }
+  .topbar-inner { padding: 6px 12px; gap: 8px; }
+  .nav a { padding: 6px 10px; font-size: 12.5px; }
+}
+
+@media (orientation: landscape) and (max-height: 520px) {
+  .brand-text { display: none; }
+  .brand-mark { width: 34px; height: 34px; }
+  .topbar-inner { min-height: 0; gap: 10px; }
+  .nav { order: 0; flex-basis: auto; }
+}
+
+.note-btn { display: inline-flex; align-items: center; gap: 3px; border: 1px solid var(--line); border-radius: 999px; background: var(--surface); padding: 2px 7px; color: var(--muted); font: inherit; font-size: 10.5px; font-weight: 600; cursor: pointer; text-decoration: none; }
+.note-btn .icon { width: 12px; height: 12px; }
+.note-btn.has-note { color: var(--accent); border-color: #cfe0d6; background: #f7faf6; }
+
+@media (max-width: 640px) {
+  .savebar .btn { order: 3; }
+}

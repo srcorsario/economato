@@ -261,12 +261,14 @@ async function handleGuardarPedido(req, res, departmentId, fecha) {
 
   const chosen = new Map();
   const requestedBy = texto(body?.requestedBy, 80);
+  const orderNotes = texto(body?.notes, 500);
   const rawItems = Array.isArray(body.items) ? body.items : [];
   for (const raw of rawItems) {
     const articleId = String(raw?.articleId ?? '');
     const cajas = entero(raw?.cajas, { max: 9999 });
     const paquetes = entero(raw?.paquetes, { max: 9999 });
     const unidades = entero(raw?.unidades, { max: 9999 });
+    const note = texto(raw?.note, 200);
     if (cajas + paquetes + unidades <= 0) continue;
 
     const manualName = texto(raw?.name, 120);
@@ -287,6 +289,7 @@ async function handleGuardarPedido(req, res, departmentId, fecha) {
         unidadesPorCaja: null,
         unidadesPorPaquete: null,
         modoPedido: 'ambos',
+        note: note || null,
         cajas,
         paquetes,
         unidades,
@@ -310,13 +313,14 @@ async function handleGuardarPedido(req, res, departmentId, fecha) {
         unidadesPorCaja: article.unidadesPorCaja ?? null,
         unidadesPorPaquete: article.unidadesPorPaquete ?? null,
         modoPedido: article.modoPedido || 'ambos',
+        note: note || null,
         cajas,
         paquetes,
         unidades,
       });
     } else if (previous.has(articleId)) {
       // Artículos ocultos o descatalogados: se conservan si ya estaban en el pedido.
-      chosen.set(articleId, { ...previous.get(articleId), cajas, paquetes, unidades });
+      chosen.set(articleId, { ...previous.get(articleId), note: note || null, cajas, paquetes, unidades });
     }
   }
 
@@ -341,6 +345,7 @@ async function handleGuardarPedido(req, res, departmentId, fecha) {
   if (existing) {
     existing.items = finalItems;
     existing.requestedBy = requestedBy;
+    existing.notes = orderNotes;
     existing.updatedAt = now;
     existing.updatedBy = user.username;
     order = existing;
@@ -350,6 +355,7 @@ async function handleGuardarPedido(req, res, departmentId, fecha) {
       date: fecha,
       departmentId,
       requestedBy,
+      notes: orderNotes,
       createdAt: now,
       createdBy: user.username,
       updatedAt: now,
@@ -384,7 +390,7 @@ function handleResumenCsv(req, res, url) {
 
   const cell = (value) => `"${String(value ?? '').replaceAll('"', '""')}"`;
   const lines = [
-    ['Fecha', 'Departamento', 'Categoría', 'Producto', 'Stock teórico', 'Cajas', 'Paquetes', 'Unidades', 'Total uds']
+    ['Fecha', 'Departamento', 'Categoría', 'Producto', 'Stock teórico', 'Cajas', 'Paquetes', 'Unidades', 'Total uds', 'Nota artículo', 'Notas pedido']
       .map(cell)
       .join(';'),
   ];
@@ -409,6 +415,8 @@ function handleResumenCsv(req, res, url) {
           item.paquetes || 0,
           item.unidades || 0,
           totalUds || '',
+          item.note || '',
+          order.notes || '',
         ]
           .map(cell)
           .join(';'),

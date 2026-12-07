@@ -14,6 +14,7 @@ const state = {
   items: new Map(),
   articleMap: new Map(),
   requestedBy: '',
+  orderNotes: '',
   dirty: false,
   saving: false,
   dia: null,
@@ -198,6 +199,7 @@ async function loadPedido() {
         paquetes: item.paquetes || 0,
         unidades: item.unidades || 0,
         name: item.name,
+        note: item.note || '',
         custom: Boolean(item.custom),
         unidadesPorCaja: item.unidadesPorCaja ?? null,
         unidadesPorPaquete: item.unidadesPorPaquete ?? null,
@@ -205,6 +207,7 @@ async function loadPedido() {
       });
     }
     state.requestedBy = state.order?.requestedBy || nombreGuardado();
+    state.orderNotes = state.order?.notes || '';
     state.dirty = false;
     renderPedido();
   } catch (error) {
@@ -347,6 +350,11 @@ function renderPedido() {
            <div id="search-empty" class="empty-state hidden" style="margin-top:16px">
              ${ui.icon('search')}<h3>Sin resultados</h3><p>No hay artículos que coincidan con la búsqueda.</p>
            </div>
+           <details class="panel order-notes" ${state.orderNotes ? 'open' : ''}>
+             <summary>Notas para economato</summary>
+             <textarea id="order-notes" data-order-notes maxlength="500" rows="3" placeholder="Ej.: entregar antes de las 10:00, avisar a recepción…">${ui.esc(state.orderNotes)}</textarea>
+             <p class="hint">Opcional. Aparecerá al final de la hoja del pedido.</p>
+           </details>
            ${renderSavebar()}`
         : emptyHtml(
             'Sin artículos todavía',
@@ -405,7 +413,9 @@ function renderArticulo(article, group) {
         ${muestraPaquetes && factorPaquete ? `<span class="stock-badge pack-badge">1 paquete = ${factorPaquete} uds</span>` : ''}
         ${article.duplicado ? '<span class="stock-badge">Se suma con otro almacén</span>' : ''}
         ${(muestraCajas && factorCaja) || (muestraPaquetes && factorPaquete) ? `<span class="pack-eq hidden" data-eq="${ui.esc(article.id)}"></span>` : ''}
+        <button type="button" class="note-btn ${item.note ? 'has-note' : ''}" data-action="nota-articulo" data-id="${ui.esc(article.id)}">${ui.icon('edit')} ${item.note ? 'Editar nota' : 'Nota'}</button>
       </div>
+      ${item.note ? `<p class="art-note">${ui.esc(item.note)}</p>` : ''}
     </div>
     ${muestraCajas ? qtyBox('cajas', 'Cajas', article, item.cajas) : ''}
     ${muestraPaquetes ? qtyBox('paquetes', 'Paquetes', article, item.paquetes) : ''}
@@ -436,8 +446,9 @@ function renderSavebar() {
       <span class="chip">Unidades <b id="tot-uds">0</b></span>
     </div>
     <div class="spacer"></div>
+    ${state.order ? '<button type="button" class="btn ghost sm danger" data-action="eliminar-pedido">Eliminar pedido</button>' : ''}
     <button type="button" class="btn ghost" data-action="vaciar">Vaciar</button>
-    <button type="button" class="btn" data-action="guardar">${ui.icon('check')} Guardar pedido</button>
+    <button type="button" class="btn" data-action="guardar">${ui.icon('check')} ${state.order ? 'Guardar cambios' : 'Guardar pedido'}</button>
   </div>`;
 }
 
@@ -516,8 +527,8 @@ function setCantidad(id, field, value) {
   const next = { ...item, [field]: Math.max(0, Math.min(9999, Number(value) || 0)) };
   if (next.cajas + next.paquetes + next.unidades <= 0) {
     // Los artículos manuales se conservan a cero hasta que se quitan con «Quitar»,
-    // para no perder el nombre al volver a aumentar la cantidad.
-    if (item.custom) state.items.set(id, next);
+    // para no perder el nombre al volver a aumentar la cantidad. Las notas también.
+    if (item.custom || item.note) state.items.set(id, next);
     else state.items.delete(id);
   } else {
     state.items.set(id, next);
@@ -544,7 +555,13 @@ function updateSaveState() {
 async function guardarPedido(opciones = {}) {
   if (state.saving) return;
   const items = [...state.items.entries()].map(([articleId, item]) => {
-    const base = { articleId, cajas: item.cajas, paquetes: item.paquetes, unidades: item.unidades };
+    const base = {
+      articleId,
+      cajas: item.cajas,
+      paquetes: item.paquetes,
+      unidades: item.unidades,
+      note: item.note || '',
+    };
     if (item.custom) {
       base.custom = true;
       base.name = item.name;
@@ -600,9 +617,10 @@ async function guardarPedido(opciones = {}) {
   try {
     const response = await api.put(
       `/api/pedidos/${encodeURIComponent(state.catalog.department.id)}/${state.date}`,
-      { items, requestedBy: state.requestedBy },
+      { items, requestedBy: state.requestedBy, notes: state.orderNotes },
     );
     state.order = response.order;
+    state.orderNotes = response.order?.notes || '';
     state.dirty = false;
     if (response.order) {
       state.items = new Map();
@@ -612,6 +630,7 @@ async function guardarPedido(opciones = {}) {
           paquetes: item.paquetes || 0,
           unidades: item.unidades || 0,
           name: item.name,
+          note: item.note || '',
           custom: Boolean(item.custom),
           unidadesPorCaja: item.unidadesPorCaja ?? null,
           unidadesPorPaquete: item.unidadesPorPaquete ?? null,
@@ -648,6 +667,31 @@ async function vaciarPedido() {
   state.dirty = true;
   renderPedido();
   updateSaveState();
+}
+
+async function eliminarPedido() {
+  if (!state.order) return;
+  const ok = await ui.confirmDialog({
+    title: 'Eliminar pedido',
+    message: 'Se borrará el pedido guardado de este día para tu departamento. Esta acción no se puede deshacer.',
+    confirmText: 'Eliminar pedido',
+  });
+  if (!ok) return;
+  try {
+    await api.put(
+      `/api/pedidos/${encodeURIComponent(state.user.departmentId)}/${state.date}`,
+      { requestedBy: state.requestedBy, notes: '', items: [] },
+    );
+    state.order = null;
+    state.items = new Map();
+    state.orderNotes = '';
+    state.dirty = false;
+    renderPedido();
+    updateSaveState();
+    ui.toast('Pedido eliminado.');
+  } catch (error) {
+    ui.toast(error.message, 'error');
+  }
 }
 
 /* ---------------------------------------------------------- artículos manuales */
@@ -739,6 +783,46 @@ function abrirModalManual() {
         viewEl.querySelector('.cat-block.is-manual')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
       });
       ui.toast('Artículo añadido al pedido.');
+    },
+  });
+}
+
+function abrirModalNota(id) {
+  const item = state.items.get(id);
+  const article = state.articleMap.get(id);
+  const name = item?.name || article?.name || 'Artículo';
+  const body = `
+    <div class="field">
+      <label for="nota-articulo">Nota para este artículo</label>
+      <textarea id="nota-articulo" name="note" maxlength="200" rows="3" placeholder="Ej.: sin hielo, para el evento del sábado…">${ui.esc(item?.note || '')}</textarea>
+    </div>
+    <p class="hint">Solo se guardará si escribes algo. La nota viaja con la cantidad del artículo; si no hay cantidad, no entra en el pedido.</p>`;
+  ui.openModal({
+    title: 'Nota del artículo',
+    subtitle: name,
+    body,
+    confirmText: 'Guardar nota',
+    onSubmit: (formData) => {
+      const note = String(formData.get('note') || '').trim().slice(0, 200);
+      const current = state.items.get(id) || {
+        cajas: 0,
+        paquetes: 0,
+        unidades: 0,
+        name,
+        custom: id.startsWith('manual-'),
+      };
+      if (!note) {
+        if (current.cajas + current.paquetes + current.unidades <= 0 && !current.custom) {
+          state.items.delete(id);
+        } else {
+          state.items.set(id, { ...current, note: '' });
+        }
+      } else {
+        state.items.set(id, { ...current, note });
+      }
+      state.dirty = true;
+      renderPedido();
+      updateSaveState();
     },
   });
 }
@@ -938,7 +1022,7 @@ function renderOrderCard(order) {
                     (item.paquetes || 0) * factorPaquete +
                     (item.unidades || 0);
                   return `<tr>
-                    <td>${ui.esc(item.name)}</td>
+                    <td>${ui.esc(item.name)}${item.note ? `<div class="item-note">${ui.esc(item.note)}</div>` : ''}</td>
                     <td class="num">${item.cajas || '—'}</td>
                     <td class="num">${item.paquetes || '—'}</td>
                     <td class="num">${item.unidades || '—'}</td>
@@ -950,6 +1034,7 @@ function renderOrderCard(order) {
           .join('')}
       </tbody>
     </table>
+    ${order.notes ? `<p class="order-note">Notas para economato: ${ui.esc(order.notes)}</p>` : ''}
     <div class="order-foot">
       <span>${order.items.length} artículos</span>
       <span><b>${ui.fmtInt(order.totals.cajas)}</b> cajas</span>
@@ -1647,7 +1732,9 @@ function onViewClick(event) {
     if (action === 'next-day') return cambiarFecha(desplazarDia(state.date, 1));
     if (action === 'guardar') return guardarPedido();
     if (action === 'vaciar') return vaciarPedido();
+    if (action === 'eliminar-pedido') return eliminarPedido();
     if (action === 'nuevo-manual') return abrirModalManual();
+    if (action === 'nota-articulo') return abrirModalNota(target.dataset.id);
     if (action === 'quitar-manual') return quitarManual(target.dataset.id);
     if (action === 'step') {
       const { id, field, dir } = target.dataset;
@@ -1717,6 +1804,13 @@ function onViewInput(event) {
     state.requestedBy = target.value;
     state.dirty = true;
     guardarNombre(target.value);
+    updateSaveState();
+    return;
+  }
+
+  if (target.matches('[data-order-notes]')) {
+    state.orderNotes = target.value.slice(0, 500);
+    state.dirty = true;
     updateSaveState();
     return;
   }

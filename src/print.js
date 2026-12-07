@@ -69,6 +69,9 @@ function printStyles() {
     .meta { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 12px; margin: 7px 0 10px; font-size: 8.5pt; color: var(--muted); }
     .meta span:empty { display: none; }
     .meta-person strong { color: var(--green); }
+    .item-note { margin-top: 1px; font-size: 7.4pt; color: var(--muted); font-style: italic; }
+    .order-notes-print { margin: 3mm 0 1mm; padding: 2mm 3mm; border-left: 2px solid var(--green); background: #f7f5ee; font-size: 8.5pt; color: var(--ink); }
+    .order-notes-print strong { color: var(--green); }
     @media screen { .print-top-space { display: none; } }
     @media print { .print-top-space { height: 5mm; } }
     table.tabla { width: 100%; border-collapse: collapse; }
@@ -206,7 +209,7 @@ function hojaDepartamento(dept, order, fecha, primera) {
             (item.paquetes || 0) * factorPaquete +
             (item.unidades || 0);
           return `<tr>
-            <td>${esc(item.name)}</td>
+            <td>${esc(item.name)}${item.note ? `<div class="item-note">${esc(item.note)}</div>` : ''}</td>
             <td class="num">${item.cajas || '—'}</td>
             <td class="num">${item.paquetes || '—'}</td>
             <td class="num">${item.unidades || '—'}</td>
@@ -257,6 +260,7 @@ function hojaDepartamento(dept, order, fecha, primera) {
       </thead>
       <tbody>${filas}</tbody>
     </table>
+    ${order.notes ? `<div class="order-notes-print"><strong>Notas para economato:</strong> ${esc(order.notes)}</div>` : ''}
     <footer class="doc-foot">
       <div class="totales">Total: <strong>${order.items.length}</strong> artículos · <strong>${cajas}</strong> cajas · <strong>${paquetes}</strong> paq. · <strong>${unidades}</strong> uds</div>
       <div class="firma">Revisado por economato <span class="linea"></span></div>

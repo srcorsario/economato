@@ -55,6 +55,9 @@
     .meta { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 12px; margin: 7px 0 10px; font-size: 8.5pt; color: var(--muted); }
     .meta span:empty { display: none; }
     .meta-person strong { color: var(--green); }
+    .item-note { margin-top: 1px; font-size: 7.4pt; color: var(--muted); font-style: italic; }
+    .order-notes-print { margin: 3mm 0 1mm; padding: 2mm 3mm; border-left: 2px solid var(--green); background: #f7f5ee; font-size: 8.5pt; color: var(--ink); }
+    .order-notes-print strong { color: var(--green); }
     @media screen { .print-top-space { display: none; } }
     @media print { .print-top-space { height: 5mm; } }
     table.tabla { width: 100%; border-collapse: collapse; }

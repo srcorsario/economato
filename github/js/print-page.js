@@ -48,7 +48,7 @@ function hojaDepartamento(deptName, order, fecha, primera) {
             (item.paquetes || 0) * factorPaquete +
             (item.unidades || 0);
           return `<tr>
-            <td>${esc(item.name)}</td>
+            <td>${esc(item.name)}${item.note ? `<div class="item-note">${esc(item.note)}</div>` : ''}</td>
             <td class="num">${item.cajas || '—'}</td>
             <td class="num">${item.paquetes || '—'}</td>
             <td class="num">${item.unidades || '—'}</td>
@@ -99,6 +99,7 @@ function hojaDepartamento(deptName, order, fecha, primera) {
       </thead>
       <tbody>${filas}</tbody>
     </table>
+    ${order.notes ? `<div class="order-notes-print"><strong>Notas para economato:</strong> ${esc(order.notes)}</div>` : ''}
     <footer class="doc-foot">
       <div class="totales">Total: <strong>${order.items.length}</strong> artículos · <strong>${cajas}</strong> cajas · <strong>${paquetes}</strong> paq. · <strong>${unidades}</strong> uds</div>
       <div class="firma">Revisado por economato <span class="linea"></span></div>
