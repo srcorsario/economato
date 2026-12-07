@@ -9,6 +9,7 @@ import {
   todayMadrid,
 } from './util.js';
 import { resumenMensual } from './resumen.js';
+import { enriquecerPedido } from './catalogo.js';
 
 function printStyles() {
   return `
@@ -68,6 +69,8 @@ function printStyles() {
     .meta { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 12px; margin: 7px 0 10px; font-size: 8.5pt; color: var(--muted); }
     .meta span:empty { display: none; }
     .meta-person strong { color: var(--green); }
+    @media screen { .print-top-space { display: none; } }
+    @media print { .print-top-space { height: 5mm; } }
     table.tabla { width: 100%; border-collapse: collapse; }
     table.tabla thead { display: table-header-group; }
     table.tabla th {
@@ -87,6 +90,7 @@ function printStyles() {
     table.tabla td { border: 1px solid var(--line); padding: 4.6px 6px; font-size: 9.4pt; vertical-align: middle; }
     table.tabla tr { break-inside: avoid; }
     .col-num { width: 13mm; text-align: center !important; }
+    .col-total { width: 16mm; text-align: center !important; }
     .col-serv { width: 26mm; }
     td.num { text-align: center; font-variant-numeric: tabular-nums; }
     tr.cat td {
@@ -120,7 +124,7 @@ function printStyles() {
       .doc-date { text-align: right; }
       .cards { grid-template-columns: repeat(2, 1fr); }
     }
-    @page { size: A4; margin: 12mm 11mm 12mm; }
+    @page { size: A4; margin: 6mm 11mm 6mm; }
     @media print {
       body { background: #fff; font-size: 9.5pt; }
       .no-print { display: none !important; }
@@ -172,7 +176,7 @@ function chunkCategorias(items) {
   let current;
   for (const item of items) {
     if (!groups.length || item.category !== current) {
-      groups.push({ category: item.category, items: [] });
+      groups.push({ category: item.category, color: item.categoryColor || null, items: [] });
       current = item.category;
     }
     groups[groups.length - 1].items.push(item);
@@ -189,17 +193,24 @@ function hojaDepartamento(dept, order, fecha, primera) {
   const filas = groups
     .map((group) => {
       const cabecera = group.category
-        ? `<tr class="cat"><td colspan="4">${esc(group.category)}</td></tr>`
+        ? `<tr class="cat"><td colspan="5"${group.color ? ` style="border-left:3px solid ${esc(group.color)}"` : ''}>${esc(group.category)}</td></tr>`
         : '';
       const items = group.items
-        .map(
-          (item) => `<tr>
+        .map((item) => {
+          const factor = Number(item.unidadesPorCaja) || 0;
+          const total = factor
+            ? item.cajas * factor + item.unidades
+            : item.modoPedido === 'unidades'
+              ? item.unidades
+              : 0;
+          return `<tr>
             <td>${esc(item.name)}</td>
             <td class="num">${item.cajas || '—'}</td>
             <td class="num">${item.unidades || '—'}</td>
+            <td class="num">${total || '—'}</td>
             <td></td>
-          </tr>`,
-        )
+          </tr>`;
+        })
         .join('');
       return cabecera + items;
     })
@@ -209,7 +220,8 @@ function hojaDepartamento(dept, order, fecha, primera) {
     <table class="tabla">
       <thead>
         <tr class="doc-head-row">
-          <th colspan="4">
+          <th colspan="5">
+            <div class="print-top-space"></div>
             <div class="doc-head">
               <div class="brand">
                 <div class="brand-mark">E</div>
@@ -235,6 +247,7 @@ function hojaDepartamento(dept, order, fecha, primera) {
           <th>Producto</th>
           <th class="col-num">Cajas</th>
           <th class="col-num">Uds</th>
+          <th class="col-total">Total uds</th>
           <th class="col-serv">Servido</th>
         </tr>
       </thead>
@@ -261,10 +274,10 @@ export function renderHoja({ user, fecha, departamento }) {
   }
 
   const conPedido = departments
-    .map((dept) => ({
-      dept,
-      order: state.orders.find((o) => o.date === fechaValida && o.departmentId === dept.id),
-    }))
+    .map((dept) => {
+      const order = state.orders.find((o) => o.date === fechaValida && o.departmentId === dept.id);
+      return { dept, order: order ? enriquecerPedido(order, state) : null };
+    })
     .filter((x) => x.order);
 
   const titulo = `Hoja de pedido · ${formatFecha(fechaValida)}`;
@@ -327,7 +340,7 @@ export function renderResumenHoja({ user, mes, departamento }) {
         (bloque) => `<div class="dept-block">
           <table class="tabla">
             <thead>
-              <tr class="run-row"><th colspan="4">${esc(bloque.name)} · ${esc(formatMesLargo(mes))}</th></tr>
+                <tr class="run-row"><th colspan="4">${esc(bloque.name)} · ${esc(formatMesLargo(mes))}</th></tr>
               <tr><th>Producto</th><th class="col-num">Cajas</th><th class="col-num">Uds</th><th class="col-num">Veces</th></tr>
             </thead>
             <tbody>

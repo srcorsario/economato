@@ -4,6 +4,7 @@
  * Lee y escribe JSON en un repositorio privado mediante la API de GitHub.
  * El token se guarda solo en el navegador (localStorage), nunca en el repositorio.
  */
+import { migrarCatalogo } from './catalogo.js';
 
 const API_ROOT = 'https://api.github.com';
 const CONFIG_KEY = 'economato.github.config';
@@ -110,6 +111,33 @@ function slugify(value) {
     .replace(/^-+|-+$/g, '')
     .slice(0, 50);
 }
+
+function normalizaModoPedido(value, fallback = 'ambos') {
+  return ['ambos', 'cajas', 'unidades'].includes(value) ? value : fallback;
+}
+
+function normalizaUnidadesPorCaja(value) {
+  if (value === '' || value === null || value === undefined) return null;
+  const n = Number.parseInt(value, 10);
+  return Number.isFinite(n) && n > 0 ? Math.min(n, 9999) : null;
+}
+
+function normalizaColor(value, fallback = '#2f6b4f') {
+  return /^#[0-9a-f]{6}$/i.test(String(value ?? '')) ? String(value) : fallback;
+}
+
+const COLORES_CATEGORIA = [
+  '#2f6b4f',
+  '#b76b3c',
+  '#8a6d3b',
+  '#5b7f6b',
+  '#a0522d',
+  '#6b7f8a',
+  '#8c6b4f',
+  '#4f6b8a',
+  '#7a5f8a',
+  '#6b8a5f',
+];
 
 function b64encode(text) {
   const bytes = new TextEncoder().encode(text);
@@ -316,7 +344,7 @@ async function ensureInit() {
 
   const catalogFile = await ghGet('catalog.json');
   if (catalogFile?.data) {
-    catalogCache = catalogFile.data;
+    catalogCache = await catalogConMigracion(catalogFile);
   } else {
     catalogCache = seed.catalog;
     await createInitial('catalog.json', catalogCache, 'Catálogo inicial');
@@ -331,11 +359,26 @@ async function ensureInit() {
   }
 }
 
+async function catalogConMigracion(file) {
+  const { catalog, changed } = migrarCatalogo(file.data);
+  if (!changed) return file.data;
+  try {
+    await ghPut('catalog.json', catalog, file.sha, 'Actualizar catálogo: colores y formatos');
+    return catalog;
+  } catch (error) {
+    if (error.status === 409 || error.status === 422) {
+      const current = await ghGet('catalog.json');
+      return current?.data ?? catalog;
+    }
+    throw error;
+  }
+}
+
 async function ensureCatalog() {
   requireConfig();
   if (catalogCache) return catalogCache;
   const file = await ghGet('catalog.json');
-  if (file?.data) catalogCache = file.data;
+  if (file?.data) catalogCache = await catalogConMigracion(file);
   else await ensureInit();
   return catalogCache;
 }
@@ -560,6 +603,8 @@ export async function crearArticulo(body) {
       name,
       stockText: texto(body.stockText, 60) || null,
       unidad: 'ud',
+      unidadesPorCaja: normalizaUnidadesPorCaja(body.unidadesPorCaja),
+      modoPedido: normalizaModoPedido(body.modoPedido),
       order,
       active: true,
     };
@@ -578,6 +623,12 @@ export async function editarArticulo(id, body) {
       article.name = name;
     }
     if (body.stockText !== undefined) article.stockText = texto(body.stockText, 60) || null;
+    if (body.unidadesPorCaja !== undefined) {
+      article.unidadesPorCaja = normalizaUnidadesPorCaja(body.unidadesPorCaja);
+    }
+    if (body.modoPedido !== undefined) {
+      article.modoPedido = normalizaModoPedido(body.modoPedido, article.modoPedido || 'ambos');
+    }
     if (body.categoryId !== undefined) {
       const categoryId = body.categoryId ? String(body.categoryId) : null;
       if (categoryId) {
@@ -613,7 +664,13 @@ export async function crearCategoria(body) {
       catalog.categories
         .filter((c) => c.departmentId === departmentId)
         .reduce((max, c) => Math.max(max, c.order || 0), 0) + 1;
-    const category = { id: newId('cat'), departmentId, name, order };
+    const category = {
+      id: newId('cat'),
+      departmentId,
+      name,
+      order,
+      color: normalizaColor(body.color, COLORES_CATEGORIA[(order - 1) % COLORES_CATEGORIA.length]),
+    };
     catalog.categories.push(category);
     return category;
   }, 'Crear categoría');
@@ -626,6 +683,9 @@ export async function editarCategoria(id, body) {
     const category = catalog.categories.find((c) => c.id === id);
     if (!category) throw new GhError(404, 'Categoría no encontrada.');
     category.name = name;
+    if (body.color !== undefined) {
+      category.color = normalizaColor(body.color, category.color || '#2f6b4f');
+    }
     return category;
   }, 'Editar categoría');
 }
@@ -830,8 +890,11 @@ function buildItems(rawItems, active, categories, previous, departmentId) {
         name: manualName,
         categoryId: null,
         category: 'Añadidos manualmente',
+        categoryColor: null,
         stockText: null,
         unidad: 'ud',
+        unidadesPorCaja: null,
+        modoPedido: 'ambos',
         cajas,
         unidades,
         custom: true,
@@ -842,13 +905,17 @@ function buildItems(rawItems, active, categories, previous, departmentId) {
     if (!articleId) continue;
     const article = active.get(articleId);
     if (article) {
+      const category = article.categoryId ? categories.get(article.categoryId) : null;
       chosen.set(articleId, {
         articleId,
         name: article.name,
         categoryId: article.categoryId,
-        category: article.categoryId ? categories.get(article.categoryId) ?? null : null,
+        category: category?.name ?? null,
+        categoryColor: category?.color ?? null,
         stockText: article.stockText,
         unidad: article.unidad,
+        unidadesPorCaja: article.unidadesPorCaja ?? null,
+        modoPedido: article.modoPedido || 'ambos',
         cajas,
         unidades,
       });
@@ -862,6 +929,24 @@ function buildItems(rawItems, active, categories, previous, departmentId) {
     const ob = active.get(b.articleId)?.order ?? (b.custom ? 200000 : 100000);
     return oa - ob || collator.compare(a.name, b.name);
   });
+}
+
+function enriquecerPedido(order, catalog) {
+  const articles = new Map(catalog.articles.map((a) => [a.id, a]));
+  const categories = new Map(catalog.categories.map((c) => [c.id, c]));
+  return {
+    ...order,
+    items: (order.items || []).map((item) => {
+      const article = articles.get(item.articleId);
+      const category = article?.categoryId ? categories.get(article.categoryId) : null;
+      return {
+        ...item,
+        unidadesPorCaja: item.unidadesPorCaja ?? article?.unidadesPorCaja ?? null,
+        modoPedido: item.modoPedido || article?.modoPedido || 'ambos',
+        categoryColor: item.categoryColor ?? category?.color ?? null,
+      };
+    }),
+  };
 }
 
 export async function getOrders(fecha, departmentFilter = 'todos') {
@@ -881,7 +966,7 @@ export async function getOrders(fecha, departmentFilter = 'todos') {
   const orders = [];
   for (const data of files) {
     for (const order of data.orders || []) {
-      if (order.date === fecha) orders.push(withMeta(order, catalog));
+      if (order.date === fecha) orders.push(withMeta(enriquecerPedido(order, catalog), catalog));
     }
   }
   const orderIndex = new Map(catalog.departments.map((d, i) => [d.id, i]));
@@ -907,7 +992,7 @@ export async function saveOrder(departmentId, fecha, body) {
     catalog.articles.filter((a) => a.departmentId === departmentId && a.active).map((a) => [a.id, a]),
   );
   const categories = new Map(
-    catalog.categories.filter((c) => c.departmentId === departmentId).map((c) => [c.id, c.name]),
+    catalog.categories.filter((c) => c.departmentId === departmentId).map((c) => [c.id, c]),
   );
   const requestedBy = texto(body?.requestedBy, 80);
   const month = monthOf(fecha);

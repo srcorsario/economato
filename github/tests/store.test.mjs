@@ -110,15 +110,30 @@ try {
   const admin = await store.getAdminCatalog('cafeteria');
   check('catálogo de administración', admin.articles.length === 96);
 
-  const cat = await store.crearCategoria({ departmentId: 'cafeteria', name: 'PRUEBA' });
-  check('crear categoría', Boolean(cat.id));
+  const adminWimbledon = await store.getAdminCatalog('wimbledon');
+  check(
+    'vinos separados por tipo',
+    ['VINOS TINTOS', 'VINOS BLANCOS', 'VINOS ROSADOS', 'CAVAS Y CHAMPAGNES'].every((name) =>
+      adminWimbledon.categories.some((c) => c.name === name && c.color),
+    ),
+  );
+  const muga = adminWimbledon.articles.find((a) => a.name.includes('MUGA'));
+  check('vino con 6 unidades por caja', muga?.unidadesPorCaja === 6 && muga?.modoPedido === 'ambos');
+
+  const cat = await store.crearCategoria({ departmentId: 'cafeteria', name: 'PRUEBA', color: '#123456' });
+  check('crear categoría', Boolean(cat.id) && cat.color === '#123456');
   const art = await store.crearArticulo({
     departmentId: 'cafeteria',
     name: 'ARTÍCULO PRUEBA',
     categoryId: cat.id,
     stockText: '2 cajas',
+    unidadesPorCaja: 12,
+    modoPedido: 'unidades',
   });
-  check('crear artículo', art.name === 'ARTÍCULO PRUEBA');
+  check(
+    'crear artículo con formato',
+    art.name === 'ARTÍCULO PRUEBA' && art.unidadesPorCaja === 12 && art.modoPedido === 'unidades',
+  );
   await store.editarArticulo(art.id, { name: 'ARTÍCULO EDITADO' });
   await store.borrarCategoria(cat.id);
   check('borrar categoría y artículo', true);

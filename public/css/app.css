@@ -571,12 +571,13 @@ select.select:focus {
 .cat-stack {
   display: flex;
   flex-direction: column;
-  gap: 16px;
+  gap: 22px;
 }
 
 .cat-block {
   background: var(--surface);
   border: 1px solid var(--line);
+  border-left: 3px solid var(--cat-color, var(--line-strong));
   border-radius: var(--radius);
   box-shadow: var(--shadow-sm);
   overflow: hidden;
@@ -592,11 +593,23 @@ select.select:focus {
 }
 
 .cat-name {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
   font-size: 12px;
   font-weight: 700;
   letter-spacing: 0.13em;
   text-transform: uppercase;
   color: var(--brand);
+}
+
+.cat-name::before {
+  content: "";
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--cat-color, var(--brand));
+  flex-shrink: 0;
 }
 
 .cat-count {
@@ -716,6 +729,35 @@ select.select:focus {
 .manual-remove .icon {
   width: 13px;
   height: 13px;
+}
+
+.pack-badge {
+  background: #eef3ef;
+  border-color: #cfe0d6;
+  color: #2f6b4f;
+}
+
+.pack-eq {
+  display: inline-flex;
+  align-items: center;
+  font-size: 11.5px;
+  font-weight: 700;
+  color: var(--accent);
+  white-space: nowrap;
+}
+
+.cat-dot {
+  display: inline-block;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  margin-right: 6px;
+  vertical-align: 0;
+  flex-shrink: 0;
+}
+
+.art-row.single-qty {
+  grid-template-columns: minmax(0, 1fr) 132px;
 }
 
 .qty-box {
@@ -1839,6 +1881,10 @@ table.admin-table .actions {
     padding-top: 11px;
     padding-bottom: 11px;
   }
+
+  .art-row.single-qty {
+    grid-template-columns: minmax(0, 1fr) 132px;
+  }
 }
 
 @media (max-width: 700px) {
@@ -1976,6 +2022,10 @@ table.admin-table .actions {
     grid-template-columns: 1fr 1fr;
     gap: 8px 14px;
     padding: 11px 14px;
+  }
+
+  .art-row.single-qty {
+    grid-template-columns: 1fr;
   }
 
   .art-main {

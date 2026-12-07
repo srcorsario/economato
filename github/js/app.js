@@ -12,6 +12,7 @@ const state = {
   catalog: null,
   order: null,
   items: new Map(),
+  articleMap: new Map(),
   requestedBy: '',
   dirty: false,
   saving: false,
@@ -187,6 +188,7 @@ async function loadPedido() {
     if (state.view !== 'pedido') return;
 
     state.catalog = catalog;
+    state.articleMap = new Map(catalog.articles.map((a) => [a.id, a]));
     state.order = orders.orders[0] || null;
     state.items = new Map();
     for (const item of state.order?.items || []) {
@@ -195,6 +197,8 @@ async function loadPedido() {
         unidades: item.unidades || 0,
         name: item.name,
         custom: Boolean(item.custom),
+        unidadesPorCaja: item.unidadesPorCaja ?? null,
+        modoPedido: item.modoPedido || 'ambos',
       });
     }
     state.requestedBy = state.order?.requestedBy || nombreGuardado();
@@ -210,10 +214,11 @@ function buildGroups() {
   const groups = categories.map((category) => ({
     id: category.id,
     name: category.name,
+    color: category.color || null,
     articles: [],
   }));
   const byId = new Map(groups.map((g) => [g.id, g]));
-  const orphan = { id: '__none', name: 'General', articles: [] };
+  const orphan = { id: '__none', name: 'General', color: null, articles: [] };
 
   for (const article of articles) {
     const group = (article.categoryId && byId.get(article.categoryId)) || orphan;
@@ -254,12 +259,13 @@ function buildGroups() {
     result.unshift({
       id: '__manual',
       name: 'Añadidos manualmente',
+      color: '#b08d3f',
       articles: manuales,
       manual: true,
     });
   }
   if (extras.length) {
-    result.push({ id: '__extras', name: 'Otros (descatalogados)', articles: extras });
+    result.push({ id: '__extras', name: 'Otros (descatalogados)', color: null, articles: extras });
   }
 
   return result;
@@ -322,7 +328,8 @@ function renderPedido() {
 }
 
 function renderCategoria(group) {
-  return `<section class="cat-block ${group.manual ? 'is-manual' : ''}" data-cat="${ui.esc(group.id)}">
+  const color = group.color || '#8a9184';
+  return `<section class="cat-block ${group.manual ? 'is-manual' : ''}" data-cat="${ui.esc(group.id)}" style="--cat-color:${ui.esc(color)}">
     <div class="cat-head">
       <span class="cat-name">${ui.esc(group.name)}</span>
       <span class="cat-count">${group.articles.length}</span>
@@ -339,8 +346,13 @@ function renderArticulo(article, group) {
   const item = state.items.get(article.id) || { cajas: 0, unidades: 0 };
   const selected = item.cajas + item.unidades > 0;
   const search = `${article.name} ${group.name}`.toLowerCase();
+  const modo = ['ambos', 'cajas', 'unidades'].includes(article.modoPedido) ? article.modoPedido : 'ambos';
+  const factor = Number(article.unidadesPorCaja) || 0;
+  const muestraCajas = modo !== 'unidades';
+  const muestraUnidades = modo !== 'cajas';
+  const unaSolaCantidad = !muestraCajas || !muestraUnidades;
 
-  return `<article class="art-row ${selected ? 'is-selected' : ''}" data-id="${ui.esc(article.id)}" data-search="${ui.esc(search)}">
+  return `<article class="art-row ${selected ? 'is-selected' : ''} ${unaSolaCantidad ? 'single-qty' : ''}" data-id="${ui.esc(article.id)}" data-search="${ui.esc(search)}">
     <div class="art-main">
       <span class="art-name">${ui.esc(article.name)}</span>
       <div class="badges">
@@ -352,10 +364,12 @@ function renderArticulo(article, group) {
               ? `<span class="stock-badge">Stock teórico: <b>${ui.esc(article.stockText)}</b></span>`
               : ''
         }
+        ${muestraCajas && factor ? `<span class="stock-badge pack-badge">1 caja = ${factor} uds</span>` : ''}
+        ${muestraCajas && factor ? `<span class="pack-eq hidden" data-eq="${ui.esc(article.id)}"></span>` : ''}
       </div>
     </div>
-    ${qtyBox('cajas', 'Cajas', article, item.cajas)}
-    ${qtyBox('unidades', 'Unidades', article, item.unidades)}
+    ${muestraCajas ? qtyBox('cajas', 'Cajas', article, item.cajas) : ''}
+    ${muestraUnidades ? qtyBox('unidades', 'Unidades', article, item.unidades) : ''}
   </article>`;
 }
 
@@ -416,6 +430,15 @@ function updatePedidoTotals() {
   viewEl.querySelectorAll('.art-row').forEach((row) => {
     const item = state.items.get(row.dataset.id);
     row.classList.toggle('is-selected', Boolean(item) && item.cajas + item.unidades > 0);
+  });
+
+  viewEl.querySelectorAll('[data-eq]').forEach((el) => {
+    const item = state.items.get(el.dataset.eq);
+    const article = state.articleMap.get(el.dataset.eq);
+    const factor = Number(article?.unidadesPorCaja) || Number(item?.unidadesPorCaja) || 0;
+    const total = item ? item.cajas * factor + item.unidades : 0;
+    el.textContent = total ? `= ${ui.fmtInt(total)} uds` : '';
+    el.classList.toggle('hidden', !total);
   });
 
   viewEl.querySelectorAll('.cat-block').forEach((block) => {
@@ -540,6 +563,8 @@ async function guardarPedido(opciones = {}) {
           unidades: item.unidades || 0,
           name: item.name,
           custom: Boolean(item.custom),
+          unidadesPorCaja: item.unidadesPorCaja ?? null,
+          modoPedido: item.modoPedido || 'ambos',
         });
       }
       ui.toast(`Pedido guardado: ${response.order.items.length} artículos.`);
@@ -817,7 +842,7 @@ function renderOrderCard(order) {
   let current;
   for (const item of order.items) {
     if (!groups.length || item.category !== current) {
-      groups.push({ category: item.category, items: [] });
+      groups.push({ category: item.category, color: item.categoryColor || null, items: [] });
       current = item.category;
     }
     groups[groups.length - 1].items.push(item);
@@ -840,20 +865,27 @@ function renderOrderCard(order) {
     </div>
     <table class="mini-table">
       <thead>
-        <tr><th>Producto</th><th class="num">Cajas</th><th class="num">Uds</th></tr>
+        <tr><th>Producto</th><th class="num">Cajas</th><th class="num">Uds</th><th class="num">Total uds</th></tr>
       </thead>
       <tbody>
         ${groups
           .map(
             (group) =>
-              `${group.category ? `<tr class="cat-row"><td colspan="3">${ui.esc(group.category)}</td></tr>` : ''}${group.items
-                .map(
-                  (item) => `<tr>
+              `${group.category ? `<tr class="cat-row" style="${group.color ? `border-left:3px solid ${ui.esc(group.color)}` : ''}"><td colspan="4">${ui.esc(group.category)}</td></tr>` : ''}${group.items
+                .map((item) => {
+                  const factor = Number(item.unidadesPorCaja) || 0;
+                  const total = factor
+                    ? item.cajas * factor + item.unidades
+                    : item.modoPedido === 'unidades'
+                      ? item.unidades
+                      : 0;
+                  return `<tr>
                     <td>${ui.esc(item.name)}</td>
                     <td class="num">${item.cajas || '—'}</td>
                     <td class="num">${item.unidades || '—'}</td>
-                  </tr>`,
-                )
+                    <td class="num">${total || '—'}</td>
+                  </tr>`;
+                })
                 .join('')}`,
           )
           .join('')}
@@ -1086,6 +1118,16 @@ function renderAdminCatalogo(department) {
   const categories = state.adminData.categories;
   const articles = state.adminData.articles;
 
+  const formatoArticulo = (article) => {
+    const modo = article.modoPedido || 'ambos';
+    if (article.unidadesPorCaja) {
+      return `1 caja = ${article.unidadesPorCaja} uds${modo === 'unidades' ? ' · solo uds' : ''}`;
+    }
+    if (modo === 'unidades') return 'Solo unidades';
+    if (modo === 'cajas') return 'Solo cajas';
+    return '—';
+  };
+
   const deptSelect = `<select class="select" id="admin-dept" aria-label="Departamento">
     ${state.departments
       .map(
@@ -1120,7 +1162,12 @@ function renderAdminCatalogo(department) {
         const category = categories.find((c) => c.id === article.categoryId);
         return `<tr class="${article.active ? '' : 'is-hidden'}" data-search="${ui.esc(article.name.toLowerCase())}">
           <td>${ui.esc(article.name)}</td>
-          <td>${category ? `<span class="badge">${ui.esc(category.name)}</span>` : '<span class="muted" style="color:var(--muted)">—</span>'}</td>
+          <td>${
+            category
+              ? `<span class="badge"><span class="cat-dot" style="background:${ui.esc(category.color || '#2f6b4f')}"></span>${ui.esc(category.name)}</span>`
+              : '<span class="muted" style="color:var(--muted)">—</span>'
+          }</td>
+          <td>${ui.esc(formatoArticulo(article))}</td>
           <td>${article.stockText ? ui.esc(article.stockText) : '—'}</td>
           <td>${article.active ? '<span class="badge ok">Activo</span>' : '<span class="badge off">Oculto</span>'}</td>
           <td>
@@ -1137,7 +1184,7 @@ function renderAdminCatalogo(department) {
     return `${toolbar}
       <div class="panel table-wrap">
         <table class="admin-table">
-          <thead><tr><th>Producto</th><th>Categoría</th><th>Stock teórico</th><th>Estado</th><th style="text-align:right">Acciones</th></tr></thead>
+          <thead><tr><th>Producto</th><th>Categoría</th><th>Formato</th><th>Stock teórico</th><th>Estado</th><th style="text-align:right">Acciones</th></tr></thead>
           <tbody>${rows}</tbody>
         </table>
       </div>`;
@@ -1150,11 +1197,11 @@ function renderAdminCatalogo(department) {
   const rows = categories
     .map(
       (category) => `<tr>
-        <td>${ui.esc(category.name)}</td>
+        <td><span class="cat-dot" style="background:${ui.esc(category.color || '#2f6b4f')}"></span>${ui.esc(category.name)}</td>
         <td>${category.articles}</td>
         <td>
           <div class="actions">
-            <button type="button" class="icon-btn" data-action="editar-categoria" data-id="${ui.esc(category.id)}" title="Renombrar">${ui.icon('edit')}</button>
+            <button type="button" class="icon-btn" data-action="editar-categoria" data-id="${ui.esc(category.id)}" title="Editar">${ui.icon('edit')}</button>
             <button type="button" class="icon-btn danger" data-action="borrar-categoria" data-id="${ui.esc(category.id)}" title="Eliminar">${ui.icon('trash')}</button>
           </div>
         </td>
@@ -1229,7 +1276,21 @@ function abrirModalArticulo(article) {
         <input id="art-stock" name="stockText" maxlength="60" value="${ui.esc(article?.stockText || '')}" placeholder="Ej.: 2 cajas">
       </div>
     </div>
-    <p class="hint">El stock teórico es orientativo: se muestra al lado del artículo para ayudar a decidir la cantidad. Puedes escribirlo en texto libre («2 cajas», «6 botellas»…).</p>`;
+    <div class="field-row">
+      <div class="field">
+        <label for="art-units">Unidades por caja</label>
+        <input id="art-units" name="unidadesPorCaja" type="number" min="1" max="9999" inputmode="numeric" value="${article?.unidadesPorCaja || ''}" placeholder="Ej.: 6">
+      </div>
+      <div class="field">
+        <label for="art-mode">Se pide por</label>
+        <select id="art-mode" name="modoPedido">
+          <option value="ambos" ${(article?.modoPedido || 'ambos') === 'ambos' ? 'selected' : ''}>Cajas y unidades</option>
+          <option value="cajas" ${article?.modoPedido === 'cajas' ? 'selected' : ''}>Solo cajas</option>
+          <option value="unidades" ${article?.modoPedido === 'unidades' ? 'selected' : ''}>Solo unidades</option>
+        </select>
+      </div>
+    </div>
+    <p class="hint">El stock teórico es orientativo. «Unidades por caja» permite calcular el total: por ejemplo, 6 botellas por caja de vino o 24 refrescos. Si el artículo se pide suelto (un pincel, unas tijeras…), elige «Solo unidades».</p>`;
 
   ui.openModal({
     title: article ? 'Editar artículo' : 'Nuevo artículo',
@@ -1243,6 +1304,8 @@ function abrirModalArticulo(article) {
         name,
         categoryId: formData.get('categoryId') || null,
         stockText: String(formData.get('stockText') || '').trim(),
+        unidadesPorCaja: formData.get('unidadesPorCaja') || null,
+        modoPedido: formData.get('modoPedido') || 'ambos',
       };
       if (article) {
         await api.put(`/api/admin/articulos/${article.id}`, payload);
@@ -1262,21 +1325,26 @@ function abrirModalCategoria(category) {
       <label for="cat-name">Nombre de la categoría</label>
       <input id="cat-name" name="name" required maxlength="60" value="${ui.esc(category?.name || '')}" placeholder="Ej.: VINOS">
     </div>
-    <p class="hint">Las categorías se mantienen en el pedido y en la hoja impresa. Los artículos sin categoría aparecen bajo «General».</p>`;
+    <div class="field">
+      <label for="cat-color">Color de la categoría</label>
+      <input id="cat-color" name="color" type="color" value="${ui.esc(category?.color || '#2f6b4f')}">
+    </div>
+    <p class="hint">El color se usa para diferenciar los bloques en el pedido: por ejemplo, tintos, blancos y rosados. Los artículos sin categoría aparecen bajo «General».</p>`;
 
   ui.openModal({
-    title: category ? 'Renombrar categoría' : 'Nueva categoría',
+    title: category ? 'Editar categoría' : 'Nueva categoría',
     subtitle: state.adminData.department.name,
     body,
     confirmText: category ? 'Guardar cambios' : 'Crear categoría',
     onSubmit: async (formData) => {
       const name = String(formData.get('name') || '').trim();
       if (!name) throw new Error('Escribe un nombre para la categoría.');
+      const color = String(formData.get('color') || '#2f6b4f');
       if (category) {
-        await api.put(`/api/admin/categorias/${category.id}`, { name });
+        await api.put(`/api/admin/categorias/${category.id}`, { name, color });
         ui.toast('Categoría actualizada.');
       } else {
-        await api.post('/api/admin/categorias', { name, departmentId: state.adminDept });
+        await api.post('/api/admin/categorias', { name, color, departmentId: state.adminDept });
         ui.toast('Categoría creada.');
       }
       await loadAdmin('categorias');

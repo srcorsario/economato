@@ -19,7 +19,7 @@ function chunkCategorias(items) {
   let current;
   for (const item of items) {
     if (!groups.length || item.category !== current) {
-      groups.push({ category: item.category, items: [] });
+      groups.push({ category: item.category, color: item.categoryColor || null, items: [] });
       current = item.category;
     }
     groups[groups.length - 1].items.push(item);
@@ -36,17 +36,24 @@ function hojaDepartamento(deptName, order, fecha, primera) {
   const filas = groups
     .map((group) => {
       const cabecera = group.category
-        ? `<tr class="cat"><td colspan="4">${esc(group.category)}</td></tr>`
+        ? `<tr class="cat"><td colspan="5"${group.color ? ` style="border-left:3px solid ${esc(group.color)}"` : ''}>${esc(group.category)}</td></tr>`
         : '';
       const items = group.items
-        .map(
-          (item) => `<tr>
+        .map((item) => {
+          const factor = Number(item.unidadesPorCaja) || 0;
+          const total = factor
+            ? item.cajas * factor + item.unidades
+            : item.modoPedido === 'unidades'
+              ? item.unidades
+              : 0;
+          return `<tr>
             <td>${esc(item.name)}</td>
             <td class="num">${item.cajas || '—'}</td>
             <td class="num">${item.unidades || '—'}</td>
+            <td class="num">${total || '—'}</td>
             <td></td>
-          </tr>`,
-        )
+          </tr>`;
+        })
         .join('');
       return cabecera + items;
     })
@@ -56,7 +63,8 @@ function hojaDepartamento(deptName, order, fecha, primera) {
     <table class="tabla">
       <thead>
         <tr class="doc-head-row">
-          <th colspan="4">
+          <th colspan="5">
+            <div class="print-top-space"></div>
             <div class="doc-head">
               <div class="brand">
                 <div class="brand-mark">E</div>
@@ -82,6 +90,7 @@ function hojaDepartamento(deptName, order, fecha, primera) {
           <th>Producto</th>
           <th class="col-num">Cajas</th>
           <th class="col-num">Uds</th>
+          <th class="col-total">Total uds</th>
           <th class="col-serv">Servido</th>
         </tr>
       </thead>

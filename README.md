@@ -234,8 +234,10 @@ La hoja de pedido se genera en formato **A4** pensado para imprimir:
 - solo aparecen los artículos con cantidad;
 - los artículos manuales aparecen bajo la sección «Añadidos manualmente»;
 - la cabecera incluye **quién realiza el pedido**;
-- columnas `Producto`, `Cajas`, `Uds` y `Servido` (esta última en blanco para anotar a mano lo
-  servido); el stock teórico no se imprime, queda solo en la pantalla del departamento;
+- columnas `Producto`, `Cajas`, `Uds`, `Total uds` y `Servido` (esta última en blanco para anotar a
+  mano lo servido); el total calcula las cajas por las unidades que trae cada una (por ejemplo,
+  2 cajas de vino de 6 botellas = 12 uds); el stock teórico no se imprime, queda solo en la pantalla
+  del departamento;
 - botón **Imprimir** que abre directamente el diálogo de impresión del navegador.
 
 El resumen mensual también se imprime en A4, con una tabla por departamento; el nombre del
@@ -255,15 +257,28 @@ El catálogo inicial se generó a partir de las pestañas del Excel:
 | Departamento | Artículos | Categorías |
 | --- | ---: | ---: |
 | Cafetería | 96 | — (se agrupan en «General») |
-| Roland Garros | 244 | 11 |
+| Roland Garros | 244 | 14 |
 | Club House | 114 | 1 |
 | Desayunos | 29 | 1 |
-| Wimbledon | 129 | 8 |
+| Wimbledon | 129 | 11 |
 | Eventos | 0 | — |
 
-Los artículos nuevos se añaden desde **Catálogo → Artículos → Nuevo artículo**. Las categorías se
-gestionan en la pestaña **Categorías**; al borrar una categoría, sus artículos pasan a «Sin
-categoría» (se muestran bajo «General»).
+Los artículos nuevos se añaden desde **Catálogo → Artículos → Nuevo artículo**. Cada artículo tiene:
+
+- **Unidades por caja**: por ejemplo 6 en el vino, 24 en refrescos o 6 en un fardo de papel. Permite
+  calcular el total real de unidades.
+- **Se pide por**: «Cajas y unidades», «Solo cajas» o «Solo unidades». Para un pincel o unas tijeras
+  se elige «Solo unidades».
+- **Stock teórico** y **categoría**.
+
+Las categorías se gestionan en la pestaña **Categorías** y tienen un **color** para diferenciar los
+bloques: los vinos de Roland Garros y Wimbledon se separan en tintos, blancos, rosados y cavas, cada
+uno con su color. Al borrar una categoría, sus artículos pasan a «Sin categoría» (se muestran bajo
+«General»).
+
+Al abrir una instalación que ya tenía datos, el catálogo se actualiza automáticamente: añade los
+colores, separa los vinos y rellena los formatos de caja que falten. Los pedidos guardados no se
+modifican.
 
 Ocultar un artículo lo retira del catálogo sin borrarlo. Si ya formaba parte de un pedido guardado,
 ese pedido lo conserva y el departamento lo sigue viendo en el grupo **«Otros (descatalogados)»**
@@ -293,6 +308,8 @@ python herramientas/generar_seed.py "C:\ruta\HOJA PEDIDOS TODOS DEPART.xlsx"
 ```
 
 Esto reescribe `data/seed.json`; hay que borrar `data/db.json` para que se vuelva a crear con él.
+Después ejecuta `node herramientas/migrar_seeds.mjs` para añadir colores, separar los vinos y aplicar
+los formatos de caja.
 
 ---
 
@@ -361,13 +378,14 @@ economato-app/
 │   ├── login.html             Conexión con GitHub y login
 │   ├── print.html             Hojas A4 en el navegador
 │   ├── css/                   Estilos de pantalla e impresión
-│   ├── js/                    store, api, app, ui, login y print-page
+│   ├── js/                    store, api, app, ui, login, print-page y catálogo
 │   ├── data/seed.json         Catálogo y usuarios iniciales (PBKDF2)
 │   └── tests/store.test.mjs   Pruebas con una API de GitHub simulada
 ├── server.js                  Servidor HTTP del modo local
 ├── src/
 │   ├── api.js                 Endpoints JSON
 │   ├── auth.js                Sesiones y contraseñas (scrypt)
+│   ├── catalogo.js            Colores, vinos y formatos de caja
 │   ├── db.js                  Persistencia JSON y copias diarias
 │   ├── print.js               Hojas A4 imprimibles
 │   ├── resumen.js             Agregación mensual
@@ -381,6 +399,7 @@ economato-app/
 ├── data/seed.json             Catálogo inicial del modo local (612 artículos)
 ├── herramientas/
 │   ├── generar_seed.py        Regenera el catálogo desde el Excel
+│   ├── migrar_seeds.mjs       Aplica colores/vinos/formatos a los seed
 │   └── resetear-password.mjs  Restablece contraseñas por consola
 ├── tests/api.test.mjs         Pruebas del servidor local
 ├── Dockerfile
@@ -397,7 +416,7 @@ Modo local (servidor aislado, 78 comprobaciones):
 node tests/api.test.mjs
 ```
 
-Modo GitHub (API simulada, 27 comprobaciones):
+Modo GitHub (API simulada, 29 comprobaciones):
 
 ```bash
 node github/tests/store.test.mjs
@@ -451,3 +470,4 @@ departamentos, unidades por caja con conversión automática, exportación a XLS
 - El login se valida en el navegador: es una barrera de uso, no una seguridad fuerte frente a alguien
   que tenga la API key de un dispositivo. Si se pierde una tablet, revoca la clave en GitHub.
 - Para uso interno del club con dispositivos controlados.
+

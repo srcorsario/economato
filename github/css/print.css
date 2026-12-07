@@ -55,6 +55,8 @@
     .meta { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 12px; margin: 7px 0 10px; font-size: 8.5pt; color: var(--muted); }
     .meta span:empty { display: none; }
     .meta-person strong { color: var(--green); }
+    @media screen { .print-top-space { display: none; } }
+    @media print { .print-top-space { height: 5mm; } }
     table.tabla { width: 100%; border-collapse: collapse; }
     table.tabla thead { display: table-header-group; }
     table.tabla th {
@@ -74,6 +76,7 @@
     table.tabla td { border: 1px solid var(--line); padding: 4.6px 6px; font-size: 9.4pt; vertical-align: middle; }
     table.tabla tr { break-inside: avoid; }
     .col-num { width: 13mm; text-align: center !important; }
+    .col-total { width: 16mm; text-align: center !important; }
     .col-serv { width: 26mm; }
     td.num { text-align: center; font-variant-numeric: tabular-nums; }
     tr.cat td {
@@ -107,7 +110,7 @@
       .doc-date { text-align: right; }
       .cards { grid-template-columns: repeat(2, 1fr); }
     }
-    @page { size: A4; margin: 12mm 11mm 12mm; }
+    @page { size: A4; margin: 6mm 11mm 6mm; }
     @media print {
       body { background: #fff; font-size: 9.5pt; }
       .no-print { display: none !important; }

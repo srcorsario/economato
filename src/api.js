@@ -13,6 +13,7 @@ import {
 } from './auth.js';
 import { collator, entero, HttpError, isValidDate, json, slugify, texto, todayMadrid } from './util.js';
 import { resumenMensual } from './resumen.js';
+import { enriquecerPedido } from './catalogo.js';
 
 const loginAttempts = new Map();
 const MAX_ATTEMPTS = 8;
@@ -102,6 +103,33 @@ function assertDepartmentAccess(user, departmentId) {
 function newId(prefix) {
   return `${prefix}-${crypto.randomUUID().slice(0, 8)}`;
 }
+
+function normalizaModoPedido(value, fallback = 'ambos') {
+  return ['ambos', 'cajas', 'unidades'].includes(value) ? value : fallback;
+}
+
+function normalizaUnidadesPorCaja(value) {
+  if (value === '' || value === null || value === undefined) return null;
+  const n = Number.parseInt(value, 10);
+  return Number.isFinite(n) && n > 0 ? Math.min(n, 9999) : null;
+}
+
+function normalizaColor(value, fallback = '#2f6b4f') {
+  return /^#[0-9a-f]{6}$/i.test(String(value ?? '')) ? String(value) : fallback;
+}
+
+const COLORES_CATEGORIA = [
+  '#2f6b4f',
+  '#b76b3c',
+  '#8a6d3b',
+  '#5b7f6b',
+  '#a0522d',
+  '#6b7f8a',
+  '#8c6b4f',
+  '#4f6b8a',
+  '#7a5f8a',
+  '#6b8a5f',
+];
 
 function normalizaUsuario(value) {
   return String(value ?? '').trim().toLowerCase();
@@ -201,7 +229,7 @@ function handlePedidosDia(req, res, url) {
   json(res, 200, {
     fecha,
     departments: state.departments,
-    orders: orders.map(withMeta),
+    orders: orders.map((order) => withMeta(enriquecerPedido(order, state))),
   });
 }
 
@@ -213,7 +241,7 @@ async function handleGuardarPedido(req, res, departmentId, fecha) {
   const body = await readJson(req);
   const state = getState();
   const categories = new Map(
-    state.categories.filter((c) => c.departmentId === departmentId).map((c) => [c.id, c.name]),
+    state.categories.filter((c) => c.departmentId === departmentId).map((c) => [c.id, c]),
   );
   const active = new Map(
     state.articles
@@ -244,8 +272,11 @@ async function handleGuardarPedido(req, res, departmentId, fecha) {
         name: manualName,
         categoryId: null,
         category: 'Añadidos manualmente',
+        categoryColor: null,
         stockText: null,
         unidad: 'ud',
+        unidadesPorCaja: null,
+        modoPedido: 'ambos',
         cajas,
         unidades,
         custom: true,
@@ -256,13 +287,17 @@ async function handleGuardarPedido(req, res, departmentId, fecha) {
     if (!articleId) continue;
     const article = active.get(articleId);
     if (article) {
+      const category = article.categoryId ? categories.get(article.categoryId) : null;
       chosen.set(articleId, {
         articleId,
         name: article.name,
         categoryId: article.categoryId,
-        category: article.categoryId ? categories.get(article.categoryId) ?? null : null,
+        category: category?.name ?? null,
+        categoryColor: category?.color ?? null,
         stockText: article.stockText,
         unidad: article.unidad,
+        unidadesPorCaja: article.unidadesPorCaja ?? null,
+        modoPedido: article.modoPedido || 'ambos',
         cajas,
         unidades,
       });
@@ -406,6 +441,8 @@ async function handleCrearArticulo(req, res) {
     name,
     stockText: texto(body.stockText, 60) || null,
     unidad: 'ud',
+    unidadesPorCaja: normalizaUnidadesPorCaja(body.unidadesPorCaja),
+    modoPedido: normalizaModoPedido(body.modoPedido),
     order,
     active: true,
   };
@@ -427,6 +464,12 @@ async function handleEditarArticulo(req, res, id) {
     article.name = name;
   }
   if (body.stockText !== undefined) article.stockText = texto(body.stockText, 60) || null;
+  if (body.unidadesPorCaja !== undefined) {
+    article.unidadesPorCaja = normalizaUnidadesPorCaja(body.unidadesPorCaja);
+  }
+  if (body.modoPedido !== undefined) {
+    article.modoPedido = normalizaModoPedido(body.modoPedido, article.modoPedido || 'ambos');
+  }
   if (body.categoryId !== undefined) {
     const categoryId = body.categoryId ? String(body.categoryId) : null;
     if (categoryId) {
@@ -467,7 +510,13 @@ async function handleCrearCategoria(req, res) {
       .filter((c) => c.departmentId === department.id)
       .reduce((max, c) => Math.max(max, c.order || 0), 0) + 1;
 
-  const category = { id: newId('cat'), departmentId: department.id, name, order };
+  const category = {
+    id: newId('cat'),
+    departmentId: department.id,
+    name,
+    order,
+    color: normalizaColor(body.color, COLORES_CATEGORIA[(order - 1) % COLORES_CATEGORIA.length]),
+  };
   state.categories.push(category);
   persist();
   json(res, 201, { category });
@@ -482,6 +531,9 @@ async function handleEditarCategoria(req, res, id) {
   const name = texto(body.name, 60);
   if (!name) throw new HttpError(400, 'El nombre de la categoría es obligatorio.');
   category.name = name;
+  if (body.color !== undefined) {
+    category.color = normalizaColor(body.color, category.color || '#2f6b4f');
+  }
   persist();
   json(res, 200, { category });
 }

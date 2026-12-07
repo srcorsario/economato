@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { migrarCatalogo } from './catalogo.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const DATA_DIR = process.env.DATA_DIR ? path.resolve(process.env.DATA_DIR) : path.join(ROOT, 'data');
@@ -40,6 +41,12 @@ export function initDb() {
     state = JSON.parse(fs.readFileSync(DB_FILE, 'utf8'));
     state.orders = Array.isArray(state.orders) ? state.orders : [];
     console.log(`[db] ${DB_FILE} — ${state.orders.length} pedidos guardados`);
+  }
+
+  const migracion = migrarCatalogo(state);
+  if (migracion.changed) {
+    persist();
+    console.log('[db] Catálogo actualizado: colores, vinos y formatos de caja.');
   }
 
   return state;
