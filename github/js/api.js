@@ -56,6 +56,20 @@ async function dispatch(method, path, body) {
       departamentos: data.departamentos,
       articulos: data.articulos,
       totales: data.totales,
+      pedidos: data.pedidos.map((order) => ({
+        id: order.id,
+        date: order.date,
+        departmentId: order.departmentId,
+        departmentName:
+          data.departamentos.find((d) => d.id === order.departmentId)?.name ?? order.departmentId,
+        requestedBy: order.requestedBy || '',
+        notes: order.notes || '',
+        updatedAt: order.updatedAt || null,
+        lineas: order.items.length,
+        cajas: order.items.reduce((n, i) => n + (i.cajas || 0), 0),
+        paquetes: order.items.reduce((n, i) => n + (i.paquetes || 0), 0),
+        unidades: order.items.reduce((n, i) => n + (i.unidades || 0), 0),
+      })),
     };
   }
 

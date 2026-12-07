@@ -12,6 +12,7 @@ const state = {
   catalog: null,
   order: null,
   items: new Map(),
+  monthOrders: [],
   articleMap: new Map(),
   requestedBy: '',
   orderNotes: '',
@@ -182,15 +183,18 @@ async function loadPedido() {
   viewEl.innerHTML = loadingHtml('Cargando catálogo…');
 
   try {
-    const [catalog, orders] = await Promise.all([
+    const month = state.date.slice(0, 7);
+    const [catalog, orders, monthData] = await Promise.all([
       api.get(`/api/catalogo?departamento=${encodeURIComponent(state.user.departmentId)}`),
       api.get(`/api/pedidos?fecha=${state.date}&departamento=${encodeURIComponent(state.user.departmentId)}`),
+      api.get(`/api/resumen?mes=${month}`),
     ]);
 
     if (state.view !== 'pedido') return;
 
     state.catalog = catalog;
     state.articleMap = new Map(catalog.articles.map((a) => [a.id, a]));
+    state.monthOrders = monthData.pedidos || [];
     state.order = orders.orders[0] || null;
     state.items = new Map();
     for (const item of state.order?.items || []) {
@@ -277,6 +281,12 @@ function buildGroups() {
   return result;
 }
 
+async function cargarPedidosMes() {
+  const month = state.date.slice(0, 7);
+  const data = await api.get(`/api/resumen?mes=${month}`);
+  state.monthOrders = data.pedidos || [];
+}
+
 function normalizarProducto(value) {
   return String(value ?? '')
     .normalize('NFD')
@@ -305,6 +315,22 @@ function renderPedido() {
   const groups = buildGroups();
   if (state.catalog.department.sumarRepetidos) marcarDuplicados(groups);
   const hasArticles = groups.length > 0;
+  const monthOrders = state.monthOrders || [];
+  const monthPanel = monthOrders.length
+    ? `<details class="panel month-history" open>
+        <summary>Pedidos guardados de ${ui.esc(ui.fmtMes(state.date.slice(0, 7)))} (${monthOrders.length})</summary>
+        <div class="month-history-list">
+          ${monthOrders
+            .map(
+              (order) => `<button type="button" class="month-order ${order.date === state.date ? 'is-current' : ''}" data-action="abrir-fecha" data-date="${ui.esc(order.date)}">
+                <strong>${ui.esc(ui.fmtDateLong(order.date))}</strong>
+                <span>${ui.fmtInt(order.lineas)} art. · ${ui.fmtInt(order.cajas)} cajas · ${ui.fmtInt(order.paquetes)} paq. · ${ui.fmtInt(order.unidades)} uds${order.requestedBy ? ` · ${ui.esc(order.requestedBy)}` : ''}</span>
+              </button>`,
+            )
+            .join('')}
+        </div>
+      </details>`
+    : '';
 
   viewEl.innerHTML = `
     <div class="page-head">
@@ -343,6 +369,8 @@ function renderPedido() {
         <span id="save-state"></span>
       </div>
     </div>
+
+    ${monthPanel}
 
     ${
       hasArticles
@@ -646,6 +674,8 @@ async function guardarPedido(opciones = {}) {
     updateSaveState();
     updatePedidoTotals();
     limpiarManualesHuerfanos();
+    await cargarPedidosMes();
+    renderPedido();
   } catch (error) {
     ui.toast(error.message, 'error');
   } finally {
@@ -686,6 +716,7 @@ async function eliminarPedido() {
     state.items = new Map();
     state.orderNotes = '';
     state.dirty = false;
+    await cargarPedidosMes();
     renderPedido();
     updateSaveState();
     ui.toast('Pedido eliminado.');
@@ -1111,6 +1142,33 @@ function renderResumen() {
     detalle = emptyHtml('Sin pedidos este mes', 'Cuando se guarden pedidos aparecerá aquí el sumatorio mensual.');
   }
 
+  const pedidos = data.pedidos || [];
+  const pedidosHtml = pedidos.length
+    ? `<div class="section-title"><h2>Pedidos guardados</h2><span class="rule"></span></div>
+       <div class="panel table-wrap">
+         <table class="data">
+           <thead><tr><th>Fecha</th>${isAdmin ? '<th>Departamento</th>' : ''}<th>Realizado por</th><th class="num">Artículos</th><th class="num">Cajas</th><th class="num">Paq.</th><th class="num">Uds</th><th>Notas</th><th></th></tr></thead>
+           <tbody>
+             ${pedidos
+               .map(
+                 (order) => `<tr>
+                   <td><strong>${ui.fmtDate(order.date)}</strong></td>
+                   ${isAdmin ? `<td>${ui.esc(order.departmentName)}</td>` : ''}
+                   <td>${ui.esc(order.requestedBy || 'Sin especificar')}</td>
+                   <td class="num">${ui.fmtInt(order.lineas)}</td>
+                   <td class="num">${ui.fmtInt(order.cajas)}</td>
+                   <td class="num">${ui.fmtInt(order.paquetes || 0)}</td>
+                   <td class="num">${ui.fmtInt(order.unidades)}</td>
+                   <td>${order.notes ? ui.esc(order.notes.slice(0, 60)) : '—'}</td>
+                   <td><button type="button" class="btn ghost sm" data-action="abrir-pedido" data-date="${ui.esc(order.date)}">Ver</button></td>
+                 </tr>`,
+               )
+               .join('')}
+           </tbody>
+         </table>
+       </div>`
+    : '';
+
   viewEl.innerHTML = `
     <div class="page-head">
       <div>
@@ -1152,6 +1210,8 @@ function renderResumen() {
       <div class="stat-card c4"><div class="stat-label">Paquetes</div><div class="stat-value">${ui.fmtInt(data.totales.paquetes || 0)}</div><div class="stat-hint">Total del mes</div></div>
       <div class="stat-card c5"><div class="stat-label">Unidades</div><div class="stat-value">${ui.fmtInt(data.totales.unidades)}</div><div class="stat-hint">Total del mes</div></div>
     </div>
+
+    ${pedidosHtml}
 
     ${
       data.departamentos.length
@@ -1730,6 +1790,7 @@ function onViewClick(event) {
   if (state.view === 'pedido') {
     if (action === 'prev-day') return cambiarFecha(desplazarDia(state.date, -1));
     if (action === 'next-day') return cambiarFecha(desplazarDia(state.date, 1));
+    if (action === 'abrir-fecha') return cambiarFecha(target.dataset.date);
     if (action === 'guardar') return guardarPedido();
     if (action === 'vaciar') return vaciarPedido();
     if (action === 'eliminar-pedido') return eliminarPedido();
@@ -1754,6 +1815,12 @@ function onViewClick(event) {
   if (state.view === 'dia') {
     if (action === 'prev-day') return cambiarFecha(desplazarDia(state.date, -1));
     if (action === 'next-day') return cambiarFecha(desplazarDia(state.date, 1));
+  }
+
+  if (state.view === 'resumen' && action === 'abrir-pedido') {
+    state.date = target.dataset.date;
+    window.location.hash = state.user.role === 'admin' ? '#/dia' : '#/pedido';
+    return;
   }
 
   if (state.view === 'admin') {

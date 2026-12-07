@@ -379,6 +379,16 @@ function handleResumen(req, res, url) {
     departamentos: data.departamentos,
     articulos: data.articulos,
     totales: data.totales,
+    pedidos: data.pedidos.map((order) => ({
+      id: order.id,
+      date: order.date,
+      departmentId: order.departmentId,
+      departmentName: departmentName(order.departmentId),
+      requestedBy: order.requestedBy || '',
+      notes: order.notes || '',
+      updatedAt: order.updatedAt || null,
+      ...totalsOf(order),
+    })),
   });
 }
 

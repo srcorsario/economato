@@ -214,6 +214,8 @@ La pantalla de pedido está preparada para hacerse desde una tablet:
 - en móvil los controles de cantidad y la barra de guardado se reducen para no tapar la lista;
 - **nota por artículo**: botón **Nota** en cada artículo; solo se guarda si se escribe algo;
 - **Notas para economato** al final del pedido, opcionales;
+- **Pedidos guardados de este mes**: lista desplegable con la fecha y los totales de cada pedido,
+  para abrir y revisar cualquiera de ellos;
 - **Guardar cambios** para corregir un pedido ya guardado y **Eliminar pedido** para borrarlo;
 - icono e instalación como acceso directo (Safari: *Compartir → Añadir a pantalla de inicio*).
 
@@ -225,7 +227,9 @@ vistas **Día**, **Resumen** y **Catálogo**, que mantienen el diseño de escrit
 - **Día**: pedidos de todos los departamentos para la fecha elegida, con filtro por departamento.
   Cada pedido se puede imprimir por separado o todos juntos.
 - **Resumen**: sumatorio del mes por departamento y por artículo, con número de veces que se ha
-  pedido cada referencia. Se puede descargar en CSV (abre directamente en Excel) o imprimir.
+  pedido cada referencia. Incluye la tabla **Pedidos guardados** con la fecha, quién lo hizo,
+  artículos, cajas, paquetes, unidades y notas; cada fila se puede abrir con **Ver**. Se puede
+  descargar en CSV (abre directamente en Excel) o imprimir.
 - **Catálogo**: alta, edición, ocultación y borrado de artículos y categorías, y gestión de usuarios
   y contraseñas.
 
