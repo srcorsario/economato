@@ -122,6 +122,32 @@ try {
   const aquariusCafeteria = adminCafeteria.articles.find((a) => a.name === 'AQUARIUS NARANJA 30CL');
   check('formatos copiados desde Roland Garros', aquariusCafeteria?.unidadesPorCaja === 24);
 
+  const defaultCalendar = await store.getAdminCalendario();
+  check('calendario de servicio por defecto', defaultCalendar.calendar.weekly.serviceDays.length === 5);
+  await store.editarCalendario('2026-12-19', false, 'Festivo de prueba');
+  const editedCalendar = await store.getAdminCalendario();
+  check(
+    'excepción de calendario',
+    editedCalendar.calendar.exceptions['2026-12-19']?.working === false &&
+      editedCalendar.calendar.exceptions['2026-12-19']?.note === 'Festivo de prueba',
+  );
+  await store.borrarCalendario('2026-12-19');
+
+  await store.editarCalendario('2026-12-21', false, 'Festivo');
+  await store.login('rolandgarros', 'rolandgarros2026');
+  let blockedHoliday = false;
+  try {
+    await store.saveOrder('roland-garros', '2026-12-20', {
+      requestedBy: 'No debería guardar',
+      items: [{ articleId: 'art-roland-garros-059', cajas: 1 }],
+    });
+  } catch (error) {
+    blockedHoliday = error.status === 403;
+  }
+  check('bloqueo de pedido en festivo', blockedHoliday);
+  await store.login('economato', 'economato2026');
+  await store.borrarCalendario('2026-12-21');
+
   const namesAdmin = await store.getNombresAdmin();
   check('grupos de nombres parecidos', Array.isArray(namesAdmin.groups) && namesAdmin.groups.length > 0);
   const nameGroup = namesAdmin.groups[0];

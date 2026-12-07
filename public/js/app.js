@@ -1,5 +1,13 @@
 import { api } from './api.js';
 import * as ui from './ui.js';
+import {
+  calendarioMes,
+  esDiaServicio,
+  normalizarCalendario,
+  notaCalendario,
+  puedePedir,
+  sumarDias,
+} from './calendario.js';
 
 const state = {
   user: null,
@@ -28,6 +36,9 @@ const state = {
   adminData: null,
   adminUsers: null,
   adminNombres: null,
+  adminCalendario: null,
+  adminCalMonth: '',
+  adminCalDate: '',
   adminSearch: '',
 };
 
@@ -312,10 +323,69 @@ function marcarDuplicados(groups) {
   }
 }
 
+function renderCalendarioPedidos() {
+  const calendar = normalizarCalendario(state.catalog?.calendar);
+  const month = state.date.slice(0, 7);
+  const days = calendarioMes(month, calendar);
+  const [year, monthNumber] = month.split('-').map(Number);
+  const first = new Date(Date.UTC(year, monthNumber - 1, 1));
+  const offset = (first.getUTCDay() + 6) % 7;
+  const monthLabel = ui.fmtMes(month);
+  const monthTitle = monthLabel.charAt(0).toUpperCase() + monthLabel.slice(1);
+  const cells = [];
+  for (let i = 0; i < offset; i += 1) cells.push('<span class="cal-empty"></span>');
+  for (const day of days) {
+    const title = day.note
+      ? day.note
+      : day.order
+        ? 'Se puede pedir'
+        : 'No hay pedido';
+    cells.push(`<button type="button" class="pedido-day ${day.order ? 'can-order' : 'no-order'} ${day.date === state.date ? 'is-selected' : ''} ${day.exception ? 'has-exception' : ''}" data-action="abrir-fecha" data-date="${day.date}" title="${ui.esc(title)}">
+      <span>${day.day}</span>${day.exception ? '<i class="pedido-note">!</i>' : ''}
+    </button>`);
+  }
+  const exceptions = days.filter((day) => day.exception);
+  return `<div class="panel day-calendar pedido-calendar">
+    <div class="cal-head">
+      <strong>${ui.esc(monthTitle)}</strong>
+      <span>Calendario de pedidos</span>
+    </div>
+    <div class="cal-dows">${['L', 'M', 'X', 'J', 'V', 'S', 'D'].map((d) => `<span>${d}</span>`).join('')}</div>
+    <div class="cal-grid">${cells.join('')}</div>
+    <div class="cal-legend">
+      <span class="cal-legend-dot ok"></span> Se puede pedir
+      <span class="cal-legend-dot no"></span> No hay pedido
+    </div>
+    ${
+      exceptions.length
+        ? `<div class="cal-notes">${exceptions
+            .map(
+              (day) => `<p><strong>${ui.fmtDate(day.date)}</strong> ${day.exception.working ? 'Economato trabaja' : 'Economato no trabaja'}${day.note ? `: ${ui.esc(day.note)}` : ''}</p>`,
+            )
+            .join('')}</div>`
+        : ''
+    }
+  </div>`;
+}
+
 function renderPedido() {
   const groups = buildGroups();
   if (state.catalog.department.sumarRepetidos) marcarDuplicados(groups);
   const hasArticles = groups.length > 0;
+  const calendar = normalizarCalendario(state.catalog?.calendar);
+  const canOrder = puedePedir(state.date, calendar);
+  state.canOrder = canOrder;
+  const nextService = sumarDias(state.date, 1);
+  const nextNote = notaCalendario(nextService, calendar);
+  const currentException = calendar.exceptions[state.date];
+  const currentNote = notaCalendario(state.date, calendar);
+  const blockedReason =
+    currentException && !currentException.working
+      ? `Economato no trabaja ese día.${currentNote ? ` ${ui.esc(currentNote)}` : ''}`
+      : `Economato no trabaja el ${ui.esc(ui.fmtDateLong(nextService))}.${nextNote ? ` ${ui.esc(nextNote)}` : ''}`;
+  const orderStatus = canOrder
+    ? `<div class="panel order-status is-ok"><strong>Se puede pedir el ${ui.esc(ui.fmtDateLong(state.date))}.</strong> Economato prepara el pedido el ${ui.esc(ui.fmtDateLong(nextService))}.</div>`
+    : `<div class="panel order-status is-blocked"><strong>No hay pedido el ${ui.esc(ui.fmtDateLong(state.date))}.</strong> ${blockedReason}</div>`;
   const monthOrders = state.monthOrders || [];
   const monthPanel = monthOrders.length
     ? `<details class="panel month-history" open>
@@ -350,6 +420,8 @@ function renderPedido() {
       </div>
     </div>
 
+    ${orderStatus}
+
     <div class="panel toolbar">
       <div class="toolbar-group date-nav">
         <button type="button" class="icon-btn" data-action="prev-day" title="Día anterior" aria-label="Día anterior">${ui.icon('chevron-left')}</button>
@@ -370,6 +442,8 @@ function renderPedido() {
         <span id="save-state"></span>
       </div>
     </div>
+
+    ${renderCalendarioPedidos()}
 
     ${monthPanel}
 
@@ -477,7 +551,7 @@ function renderSavebar() {
     <div class="spacer"></div>
     ${state.order ? '<button type="button" class="btn ghost sm danger" data-action="eliminar-pedido">Eliminar pedido</button>' : ''}
     <button type="button" class="btn ghost" data-action="vaciar">Vaciar</button>
-    <button type="button" class="btn" data-action="guardar">${ui.icon('check')} ${state.order ? 'Guardar cambios' : 'Guardar pedido'}</button>
+    <button type="button" class="btn" data-action="guardar" ${state.canOrder ? '' : 'disabled title="Este día no se puede pedir"'}>${ui.icon('check')} ${state.order ? 'Guardar cambios' : 'Guardar pedido'}</button>
   </div>`;
 }
 
@@ -600,6 +674,11 @@ async function guardarPedido(opciones = {}) {
 
   if (!items.length && !state.order) {
     ui.toast('Añade alguna cantidad antes de guardar.', 'warn');
+    return;
+  }
+
+  if (!state.canOrder && items.some((item) => item.cajas + item.paquetes + item.unidades > 0)) {
+    ui.toast('Este día no se puede hacer pedido. Elige otro día en el calendario.', 'error');
     return;
   }
 
@@ -1289,6 +1368,7 @@ const ADMIN_TABS = [
   ['articulos', 'Artículos'],
   ['categorias', 'Categorías'],
   ['nombres', 'Unificar'],
+  ['calendario', 'Calendario'],
   ['usuarios', 'Usuarios'],
 ];
 
@@ -1305,6 +1385,10 @@ async function loadAdmin(tab) {
       state.adminUsers = await api.get('/api/admin/usuarios');
     } else if (activeTab === 'nombres') {
       state.adminNombres = await api.get('/api/admin/nombres');
+    } else if (activeTab === 'calendario') {
+      state.adminCalendario = await api.get('/api/admin/calendario');
+      state.adminCalMonth = state.adminCalMonth || state.today.slice(0, 7);
+      state.adminCalDate = state.adminCalDate || state.today;
     } else {
       state.adminData = await api.get(
         `/api/admin/catalogo?departamento=${encodeURIComponent(state.adminDept)}`,
@@ -1322,6 +1406,7 @@ async function loadAdmin(tab) {
 function renderAdmin() {
   const isUsers = state.adminTab === 'usuarios';
   const isNombres = state.adminTab === 'nombres';
+  const isCalendar = state.adminTab === 'calendario';
   const department = state.adminData?.department;
 
   viewEl.innerHTML = `
@@ -1345,7 +1430,9 @@ function renderAdmin() {
         ? renderAdminUsuarios()
         : isNombres
           ? renderAdminNombres()
-          : renderAdminCatalogo(department)
+          : isCalendar
+            ? renderAdminCalendario()
+            : renderAdminCatalogo(department)
     }`;
 }
 
@@ -1582,6 +1669,119 @@ async function restaurarVariantes(target) {
     target.disabled = false;
     ui.toast(error.message, 'error');
   }
+}
+
+function renderAdminCalendario() {
+  const data = state.adminCalendario;
+  if (!data) return emptyHtml('Cargando…', 'Leyendo el calendario de economato.');
+  const calendar = normalizarCalendario(data.calendar);
+  const month = state.adminCalMonth || state.today.slice(0, 7);
+  const selected = state.adminCalDate || state.today;
+  const days = calendarioMes(month, calendar);
+  const [year, monthNumber] = month.split('-').map(Number);
+  const first = new Date(Date.UTC(year, monthNumber - 1, 1));
+  const offset = (first.getUTCDay() + 6) % 7;
+  const monthLabel = ui.fmtMes(month);
+  const monthTitle = monthLabel.charAt(0).toUpperCase() + monthLabel.slice(1);
+  const selectedDay = days.find((day) => day.date === selected);
+  const working = selectedDay?.exception
+    ? selectedDay.exception.working
+    : esDiaServicio(selected, calendar);
+  const note = selectedDay?.note || '';
+  const cells = [];
+  for (let i = 0; i < offset; i += 1) cells.push('<span class="cal-empty"></span>');
+  for (const day of days) {
+    cells.push(`<button type="button" class="admin-cal-day ${day.service ? 'service' : 'no-service'} ${day.date === selected ? 'is-selected' : ''} ${day.exception ? 'has-exception' : ''}" data-action="cal-seleccionar" data-date="${day.date}" title="${ui.esc(day.note || (day.service ? 'Economato trabaja' : 'Economato no trabaja'))}">
+      <span>${day.day}</span>${day.exception ? '<i class="pedido-note">!</i>' : ''}
+    </button>`);
+  }
+  const exceptions = days.filter((day) => day.exception);
+  return `<div class="panel admin-calendar-panel">
+    <div class="cal-head">
+      <button type="button" class="icon-btn" data-action="cal-mes-prev" aria-label="Mes anterior">${ui.icon('chevron-left')}</button>
+      <strong>${ui.esc(monthTitle)}</strong>
+      <button type="button" class="icon-btn" data-action="cal-mes-next" aria-label="Mes siguiente">${ui.icon('chevron-right')}</button>
+    </div>
+    <div class="cal-dows">${['L', 'M', 'X', 'J', 'V', 'S', 'D'].map((d) => `<span>${d}</span>`).join('')}</div>
+    <div class="cal-grid">${cells.join('')}</div>
+    <div class="cal-legend">
+      <span class="cal-legend-dot ok"></span> Trabaja
+      <span class="cal-legend-dot no"></span> No trabaja
+      <span class="cal-legend-dot"></span> Excepción con nota
+    </div>
+  </div>
+
+  <div class="panel admin-calendar-form">
+    <div class="field-row">
+      <div class="field">
+        <label for="cal-date">Fecha</label>
+        <input id="cal-date" type="date" value="${ui.esc(selected)}">
+      </div>
+      <div class="field">
+        <label for="cal-working">¿Economato trabaja?</label>
+        <select id="cal-working">
+          <option value="1" ${working ? 'selected' : ''}>Sí, hay servicio</option>
+          <option value="0" ${!working ? 'selected' : ''}>No, no hay servicio</option>
+        </select>
+      </div>
+    </div>
+    <div class="field">
+      <label for="cal-note">Nota para los departamentos</label>
+      <input id="cal-note" maxlength="200" value="${ui.esc(note)}" placeholder="Ej.: Festivo; puente con servicio;...">
+    </div>
+    <div class="unify-actions">
+      <button type="button" class="btn" data-action="guardar-calendario">Guardar este día</button>
+      <button type="button" class="btn ghost" data-action="borrar-calendario">Quitar excepción</button>
+    </div>
+    <p class="hint">Por defecto economato trabaja de lunes a viernes. Los departamentos pueden pedir la noche anterior a un día de servicio. Marca aquí los festivos, puentes o días especiales; la nota se verá en la línea de tiempo.</p>
+    ${
+      exceptions.length
+        ? `<div class="cal-notes">${exceptions
+            .map(
+              (day) => `<p><strong>${ui.fmtDate(day.date)}</strong> ${day.exception.working ? 'Trabaja' : 'No trabaja'}${day.note ? `: ${ui.esc(day.note)}` : ''}</p>`,
+            )
+            .join('')}</div>`
+        : ''
+    }
+  </div>`;
+}
+
+async function guardarCalendario(target) {
+  const date = document.getElementById('cal-date')?.value;
+  const working = document.getElementById('cal-working')?.value === '1';
+  const note = document.getElementById('cal-note')?.value || '';
+  if (!date) return ui.toast('Selecciona una fecha.', 'error');
+  target.disabled = true;
+  try {
+    await api.put('/api/admin/calendario', { date, working, note });
+    state.adminCalDate = date;
+    ui.toast('Calendario actualizado.');
+    await loadAdmin('calendario');
+  } catch (error) {
+    target.disabled = false;
+    ui.toast(error.message, 'error');
+  }
+}
+
+async function borrarCalendario() {
+  const date = document.getElementById('cal-date')?.value || state.adminCalDate;
+  if (!date) return;
+  try {
+    await api.del(`/api/admin/calendario/${encodeURIComponent(date)}`);
+    ui.toast('Excepción eliminada.');
+    await loadAdmin('calendario');
+  } catch (error) {
+    ui.toast(error.message, 'error');
+  }
+}
+
+function cambiarMesAdmin(delta) {
+  const [year, month] = (state.adminCalMonth || state.today.slice(0, 7)).split('-').map(Number);
+  const date = new Date(Date.UTC(year, month - 1 + delta, 1));
+  const next = `${date.getUTCFullYear()}-${String(date.getUTCMonth() + 1).padStart(2, '0')}`;
+  state.adminCalMonth = next;
+  state.adminCalDate = `${next}-01`;
+  renderAdmin();
 }
 
 function renderAdminUsuarios() {
@@ -1870,6 +2070,16 @@ function onViewClick(event) {
     if (action === 'unificar-grupo') return unificarGrupo(target);
     if (action === 'mantener-variantes') return mantenerVariantes(target);
     if (action === 'restaurar-variantes') return restaurarVariantes(target);
+    if (action === 'cal-seleccionar') {
+      state.adminCalDate = target.dataset.date;
+      state.adminCalMonth = target.dataset.date.slice(0, 7);
+      renderAdmin();
+      return;
+    }
+    if (action === 'cal-mes-prev') return cambiarMesAdmin(-1);
+    if (action === 'cal-mes-next') return cambiarMesAdmin(1);
+    if (action === 'guardar-calendario') return guardarCalendario(target);
+    if (action === 'borrar-calendario') return borrarCalendario();
     if (action === 'editar-articulo') {
       const article = state.adminData.articles.find((a) => a.id === target.dataset.id);
       if (article) abrirModalArticulo(article);
@@ -1921,6 +2131,13 @@ function onViewInput(event) {
     state.orderNotes = target.value.slice(0, 500);
     state.dirty = true;
     updateSaveState();
+    return;
+  }
+
+  if (target.id === 'cal-date' && state.view === 'admin') {
+    state.adminCalDate = target.value;
+    state.adminCalMonth = target.value.slice(0, 7);
+    renderAdmin();
     return;
   }
 

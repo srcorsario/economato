@@ -14,6 +14,7 @@ import {
 import { collator, entero, HttpError, isValidDate, json, slugify, texto, todayMadrid } from './util.js';
 import { resumenMensual } from './resumen.js';
 import { agruparPorNombre, enriquecerPedido, gruposNombresSimilares, normalizarNombre, sincronizarFormatos } from './catalogo.js';
+import { puedePedir, proximoDiaPedido } from './calendario.js';
 
 const loginAttempts = new Map();
 const MAX_ATTEMPTS = 8;
@@ -168,6 +169,7 @@ function catalogFor(user, requestedDepartment) {
     departments: state.departments,
     categories,
     articles,
+    calendar: state.calendar,
   };
 }
 
@@ -247,6 +249,19 @@ async function handleGuardarPedido(req, res, departmentId, fecha) {
 
   const body = await readJson(req);
   const state = getState();
+  const vaciando = !Array.isArray(body.items) || body.items.length === 0;
+  if (user.role !== 'admin' && !vaciando && !puedePedir(fecha, state.calendar)) {
+    const proximo = proximoDiaPedido(fecha, state.calendar);
+    const exception = state.calendar.exceptions?.[fecha];
+    const reason =
+      exception && !exception.working
+        ? `Economato no trabaja ese día.${exception.note ? ` ${exception.note}` : ''}`
+        : `El día siguiente economato no trabaja.`;
+    throw new HttpError(
+      403,
+      `No se puede hacer un pedido el ${fecha}: ${reason}${proximo ? ` Próximo día disponible: ${proximo}.` : ''}`,
+    );
+  }
   const department = departmentOf(departmentId);
   const categories = new Map(
     state.categories.filter((c) => c.departmentId === departmentId).map((c) => [c.id, c]),
@@ -462,6 +477,34 @@ function handleAdminCatalogo(req, res, url) {
 function handleAdminNombres(req, res) {
   requireAdmin(req);
   json(res, 200, gruposNombresSimilares(getState()));
+}
+
+function handleAdminCalendario(req, res) {
+  requireAdmin(req);
+  json(res, 200, { calendar: getState().calendar });
+}
+
+async function handleEditarCalendario(req, res) {
+  requireAdmin(req);
+  const body = await readJson(req);
+  const date = String(body.date || '');
+  if (!isValidDate(date)) throw new HttpError(400, 'La fecha no es válida.');
+  const state = getState();
+  state.calendar.exceptions[date] = {
+    working: body.working === true,
+    note: texto(body.note, 200),
+  };
+  persist();
+  json(res, 200, { calendar: state.calendar });
+}
+
+function handleBorrarCalendario(req, res, date) {
+  requireAdmin(req);
+  if (!isValidDate(date)) throw new HttpError(400, 'La fecha no es válida.');
+  const state = getState();
+  delete state.calendar.exceptions[date];
+  persist();
+  json(res, 200, { calendar: state.calendar });
 }
 
 async function handleUnificarNombres(req, res) {
@@ -771,6 +814,14 @@ export async function handleApi(req, res, url) {
 
     if (pathname === '/api/admin/catalogo' && method === 'GET') return handleAdminCatalogo(req, res, url);
     if (pathname === '/api/admin/nombres' && method === 'GET') return handleAdminNombres(req, res);
+    if (pathname === '/api/admin/calendario' && method === 'GET') return handleAdminCalendario(req, res);
+    if (pathname === '/api/admin/calendario' && method === 'PUT') {
+      return await handleEditarCalendario(req, res);
+    }
+    let calendarMatch = pathname.match(/^\/api\/admin\/calendario\/([^/]+)$/);
+    if (calendarMatch && method === 'DELETE') {
+      return handleBorrarCalendario(req, res, decodeURIComponent(calendarMatch[1]));
+    }
     if (pathname === '/api/admin/unificar-nombres' && method === 'POST') {
       return await handleUnificarNombres(req, res);
     }

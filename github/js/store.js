@@ -11,6 +11,7 @@ import {
   normalizarNombre,
   sincronizarFormatos,
 } from './catalogo.js';
+import { puedePedir, proximoDiaPedido } from './calendario.js';
 
 const API_ROOT = 'https://api.github.com';
 const CONFIG_KEY = 'economato.github.config';
@@ -551,6 +552,7 @@ export async function getCatalog(departmentId) {
     departments: catalog.departments,
     categories,
     articles,
+    calendar: catalog.calendar,
   };
 }
 
@@ -723,6 +725,35 @@ export async function getNombresAdmin() {
   if (user.role !== 'admin') throw new GhError(403, 'No tienes permiso.');
   const catalog = await ensureCatalog();
   return gruposNombresSimilares(catalog);
+}
+
+export async function getAdminCalendario() {
+  const user = await requireUser();
+  if (user.role !== 'admin') throw new GhError(403, 'No tienes permiso.');
+  const catalog = await ensureCatalog();
+  return { calendar: catalog.calendar };
+}
+
+export async function editarCalendario(date, working, note) {
+  const user = await requireUser();
+  if (user.role !== 'admin') throw new GhError(403, 'No tienes permiso.');
+  if (!isValidDate(date)) throw new GhError(400, 'La fecha no es válida.');
+  return mutateCatalog((catalog) => {
+    if (!catalog.calendar) catalog.calendar = { weekly: { serviceDays: [1, 2, 3, 4, 5] }, exceptions: {} };
+    if (!catalog.calendar.exceptions) catalog.calendar.exceptions = {};
+    catalog.calendar.exceptions[date] = { working: working === true, note: texto(note, 200) };
+    return { calendar: catalog.calendar };
+  }, 'Editar calendario de servicio');
+}
+
+export async function borrarCalendario(date) {
+  const user = await requireUser();
+  if (user.role !== 'admin') throw new GhError(403, 'No tienes permiso.');
+  if (!isValidDate(date)) throw new GhError(400, 'La fecha no es válida.');
+  return mutateCatalog((catalog) => {
+    if (catalog.calendar?.exceptions) delete catalog.calendar.exceptions[date];
+    return { calendar: catalog.calendar };
+  }, 'Borrar excepción de calendario');
 }
 
 export async function unificarNombres(ids, name) {
@@ -1063,6 +1094,19 @@ export async function saveOrder(departmentId, fecha, body) {
   const catalog = await ensureCatalog();
   const department = catalog.departments.find((d) => d.id === departmentId);
   if (!department) throw new GhError(404, 'El departamento no existe.');
+  const vaciando = !Array.isArray(body?.items) || body.items.length === 0;
+  if (user.role !== 'admin' && !vaciando && !puedePedir(fecha, catalog.calendar)) {
+    const proximo = proximoDiaPedido(fecha, catalog.calendar);
+    const exception = catalog.calendar?.exceptions?.[fecha];
+    const reason =
+      exception && !exception.working
+        ? `Economato no trabaja ese día.${exception.note ? ` ${exception.note}` : ''}`
+        : `El día siguiente economato no trabaja.`;
+    throw new GhError(
+      403,
+      `No se puede hacer un pedido el ${fecha}: ${reason}${proximo ? ` Próximo día disponible: ${proximo}.` : ''}`,
+    );
+  }
 
   const active = new Map(
     catalog.articles.filter((a) => a.departmentId === departmentId && a.active).map((a) => [a.id, a]),

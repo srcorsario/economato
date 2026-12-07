@@ -8,6 +8,8 @@
  * Es idempotente: se puede ejecutar en cada arranque sin duplicar nada.
  */
 
+import { normalizarCalendario } from './calendario.js';
+
 const WINE_GROUPS = [
   { key: 'tintos', name: 'VINOS TINTOS', color: '#7a2f35' },
   { key: 'blancos', name: 'VINOS BLANCOS', color: '#b08d3f' },
@@ -473,6 +475,11 @@ export function migrarCatalogo(catalog) {
   }
   if (!Array.isArray(catalog.nombresVariantes)) {
     catalog.nombresVariantes = [];
+    changed = true;
+  }
+  const calendario = normalizarCalendario(catalog.calendar);
+  if (JSON.stringify(calendario) !== JSON.stringify(catalog.calendar)) {
+    catalog.calendar = calendario;
     changed = true;
   }
 

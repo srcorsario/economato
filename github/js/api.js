@@ -80,6 +80,16 @@ async function dispatch(method, path, body) {
   if (p === '/api/admin/nombres' && method === 'GET') {
     return store.getNombresAdmin();
   }
+  if (p === '/api/admin/calendario' && method === 'GET') {
+    return store.getAdminCalendario();
+  }
+  if (p === '/api/admin/calendario' && method === 'PUT') {
+    return store.editarCalendario(body.date, body.working, body.note);
+  }
+  match = p.match(/^\/api\/admin\/calendario\/([^/]+)$/);
+  if (match && method === 'DELETE') {
+    return store.borrarCalendario(decodeURIComponent(match[1]));
+  }
   if (p === '/api/admin/unificar-nombres' && method === 'POST') {
     return store.unificarNombres(body.ids, body.name);
   }

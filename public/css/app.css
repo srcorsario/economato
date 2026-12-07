@@ -1008,6 +1008,148 @@ select.select:focus {
   background: var(--accent);
 }
 
+.cal-legend-dot.ok {
+  background: #3c7a52;
+}
+
+.cal-legend-dot.no {
+  background: #b3453e;
+}
+
+.order-status {
+  margin: 0 0 14px;
+  padding: 10px 14px;
+  border-left: 3px solid var(--line-strong);
+  background: var(--surface-2);
+  font-size: 13px;
+  line-height: 1.4;
+}
+
+.order-status strong {
+  color: var(--brand);
+}
+
+.order-status.is-ok {
+  border-left-color: #3c7a52;
+  background: #eef6f0;
+}
+
+.order-status.is-blocked {
+  border-left-color: #b3453e;
+  background: #fbeceb;
+  color: #7d2c28;
+}
+
+.order-status.is-blocked strong {
+  color: #7d2c28;
+}
+
+.pedido-day.can-order {
+  background: #e8f1eb;
+  border-color: #bcd3c4;
+  color: var(--brand);
+  font-weight: 700;
+}
+
+.pedido-day.no-order {
+  background: #fbeceb;
+  border-color: #e6b8b4;
+  color: #8e332d;
+}
+
+.pedido-day.is-selected {
+  background: var(--brand);
+  border-color: var(--brand);
+  color: #fff;
+}
+
+.pedido-note {
+  position: absolute;
+  top: 1px;
+  right: 3px;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: var(--gold);
+  color: #2b2415;
+  font-style: normal;
+  font-size: 9px;
+  font-weight: 800;
+  line-height: 12px;
+}
+
+.cal-notes {
+  margin-top: 9px;
+  padding-top: 7px;
+  border-top: 1px solid var(--line);
+}
+
+.cal-notes p {
+  margin: 3px 0;
+  font-size: 11.5px;
+  color: var(--muted);
+}
+
+.cal-notes strong {
+  color: var(--brand);
+}
+
+.admin-calendar-panel {
+  margin-bottom: 14px;
+  padding: 12px 14px;
+}
+
+.admin-calendar-panel .cal-head {
+  justify-content: center;
+  gap: 14px;
+}
+
+.admin-calendar-form {
+  padding: 16px;
+}
+
+.admin-calendar-form .unify-actions {
+  margin-top: 4px;
+}
+
+.admin-cal-day,
+.admin-cal-day.cal-empty {
+  height: 34px;
+}
+
+.admin-cal-day {
+  position: relative;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  background: var(--surface-2);
+  color: var(--ink);
+  font: inherit;
+  font-size: 12.5px;
+  cursor: pointer;
+}
+
+.admin-cal-day.service {
+  background: #eef3ef;
+  border-color: #d3e0d8;
+  color: var(--brand);
+}
+
+.admin-cal-day.no-service {
+  background: #fbeceb;
+  border-color: #e6b8b4;
+  color: #8e332d;
+}
+
+.admin-cal-day.has-exception {
+  font-weight: 700;
+}
+
+.admin-cal-day.is-selected {
+  background: var(--brand);
+  border-color: var(--brand);
+  color: #fff;
+}
+
 .cat-dot {
   display: inline-block;
   width: 9px;

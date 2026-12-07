@@ -1,4 +1,4 @@
-# Economato · Pedidos internos
+﻿# Economato · Pedidos internos
 
 Aplicación web para que cada departamento del club prepare su pedido de economato y para que
 economato reciba, imprima y resuma los pedidos del día.
@@ -216,6 +216,8 @@ La pantalla de pedido está preparada para hacerse desde una tablet:
 - **Notas para economato** al final del pedido, opcionales;
 - **Pedidos guardados de este mes**: lista desplegable con la fecha y los totales de cada pedido,
   para abrir y revisar cualquiera de ellos;
+- **calendario de pedidos**: marca en verde las noches en que se puede pedir y en rojo las que no
+  (viernes, sábados, festivos…), con la nota que haya puesto economato;
 - **Guardar cambios** para corregir un pedido ya guardado y **Eliminar pedido** para borrarlo;
 - icono e instalación como acceso directo (Safari: *Compartir → Añadir a pantalla de inicio*).
 
@@ -233,6 +235,9 @@ vistas **Día**, **Resumen** y **Catálogo**, que mantienen el diseño de escrit
   descargar en CSV (abre directamente en Excel) o imprimir.
 - **Catálogo**: alta, edición, ocultación y borrado de artículos y categorías, y gestión de usuarios
   y contraseñas.
+- **Calendario**: economato marca los festivos, puentes y días especiales. Por defecto trabaja de
+  lunes a viernes; se puede indicar que un día festivo sí hay servicio y añadir una nota. Los
+  departamentos ven el calendario y no pueden guardar pedidos en días cerrados.
 
 ### Impresión
 
@@ -301,6 +306,24 @@ pedido) se copian una vez a los artículos con el mismo nombre del resto de depa
 En **Roland Garros**, los productos repetidos en varios almacenes (por ejemplo «Refrescos nevera
 stock» y «Mini almacén ascensor») se suman automáticamente: aunque se pidan en filas distintas, en
 economato, la impresión, el resumen y el CSV aparecen como una sola línea con el total.
+
+### Calendario de pedidos
+
+Por defecto economato trabaja de **lunes a viernes** y los departamentos pueden pedir **de domingo a
+jueves por la noche** (para el día siguiente). El viernes y el sábado no se puede pedir.
+
+En **Catálogo → Calendario**, economato puede marcar cualquier fecha como:
+
+- **Trabaja** (por ejemplo, un festivo o puente con servicio).
+- **No trabaja** (festivo normal).
+- Con una **nota** que verán los departamentos.
+
+La línea de tiempo del departamento marca en verde las noches en que se puede pedir y en rojo las
+que no. Si un día cerrado tiene nota, aparece debajo del calendario. El servidor rechaza guardar un
+pedido en una noche no disponible; para corregir o borrar un pedido antiguo se puede usar
+**Eliminar pedido**.
+
+---
 
 ### Unificar nombres
 
@@ -420,13 +443,14 @@ economato-app/
 │   ├── login.html             Conexión con GitHub y login
 │   ├── print.html             Hojas A4 en el navegador
 │   ├── css/                   Estilos de pantalla e impresión
-│   ├── js/                    store, api, app, ui, login, print-page y catálogo
+│   ├── js/                    store, api, app, ui, login, print-page, catálogo y calendario
 │   ├── data/seed.json         Catálogo y usuarios iniciales (PBKDF2)
 │   └── tests/store.test.mjs   Pruebas con una API de GitHub simulada
 ├── server.js                  Servidor HTTP del modo local
 ├── src/
 │   ├── api.js                 Endpoints JSON
 │   ├── auth.js                Sesiones y contraseñas (scrypt)
+│   ├── calendario.js          Días de servicio y excepciones
 │   ├── catalogo.js            Colores, vinos y formatos de caja
 │   ├── db.js                  Persistencia JSON y copias diarias
 │   ├── print.js               Hojas A4 imprimibles
@@ -437,7 +461,7 @@ economato-app/
 │   ├── login.html
 │   ├── manifest.webmanifest
 │   ├── css/app.css
-│   └── js/                    app, api, ui, login y print
+│   └── js/                    app, api, ui, login, print y calendario
 ├── data/seed.json             Catálogo inicial del modo local (612 artículos)
 ├── herramientas/
 │   ├── generar_seed.py        Regenera el catálogo desde el Excel
@@ -458,7 +482,7 @@ Modo local (servidor aislado, 78 comprobaciones):
 node tests/api.test.mjs
 ```
 
-Modo GitHub (API simulada, 36 comprobaciones):
+Modo GitHub (API simulada, 39 comprobaciones):
 
 ```bash
 node github/tests/store.test.mjs
@@ -513,4 +537,5 @@ departamentos, exportación a XLSX y avisos por correo.
 - El login se valida en el navegador: es una barrera de uso, no una seguridad fuerte frente a alguien
   que tenga la API key de un dispositivo. Si se pierde una tablet, revoca la clave en GitHub.
 - Para uso interno del club con dispositivos controlados.
+
 

@@ -8243,5 +8243,17 @@
  ],
  "formatosSincronizados": true,
  "nombresUnificados": true,
- "nombresVariantes": []
+ "nombresVariantes": [],
+ "calendar": {
+  "weekly": {
+   "serviceDays": [
+    1,
+    2,
+    3,
+    4,
+    5
+   ]
+  },
+  "exceptions": {}
+ }
 }
