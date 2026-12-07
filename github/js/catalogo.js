@@ -35,6 +35,30 @@ function normalized(name) {
     .toUpperCase();
 }
 
+export function normalizarNombre(name) {
+  return normalized(name).replace(/\s+/g, ' ').trim();
+}
+
+/**
+ * Suma las líneas que son el mismo producto (mismo nombre) y conserva la primera
+ * como referencia de categoría, stock y formato.
+ */
+export function agruparPorNombre(items) {
+  const groups = new Map();
+  for (const item of items) {
+    const key = normalizarNombre(item.name);
+    const current = groups.get(key);
+    if (!current) {
+      groups.set(key, { ...item });
+      continue;
+    }
+    current.cajas = (current.cajas || 0) + (item.cajas || 0);
+    current.paquetes = (current.paquetes || 0) + (item.paquetes || 0);
+    current.unidades = (current.unidades || 0) + (item.unidades || 0);
+  }
+  return [...groups.values()];
+}
+
 function tipoVino(name) {
   const n = normalized(name);
   if (/CAVA|CHAMPAGNE|CHAMPAN|PROSECCO|ESPUMOSO|CODORNIU|ROGER DE FLOR|LAURENT PERRIER|LOUIS ROEDERER/.test(n)) {
@@ -114,6 +138,51 @@ function formatoPorDefecto(article, categories) {
   return null;
 }
 
+function tieneFormato(article) {
+  return (
+    article.unidadesPorCaja != null ||
+    article.unidadesPorPaquete != null ||
+    (article.modoPedido && article.modoPedido !== 'ambos')
+  );
+}
+
+/**
+ * Copia a todos los departamentos los formatos preparados en Roland Garros.
+ * Si hay artículos repetidos en Roland Garros, toma el que tenga formato definido.
+ */
+function sincronizarFormatos(catalog) {
+  const sourceArticles = new Map();
+  for (const article of catalog.articles.filter((a) => a.departmentId === 'roland-garros')) {
+    const key = normalizarNombre(article.name);
+    const current = sourceArticles.get(key);
+    const score =
+      (article.unidadesPorCaja != null ? 4 : 0) +
+      (article.unidadesPorPaquete != null ? 2 : 0) +
+      (article.modoPedido && article.modoPedido !== 'ambos' ? 1 : 0);
+    if (!current || score > current.score) sourceArticles.set(key, { article, score });
+  }
+
+  let changed = false;
+  for (const article of catalog.articles) {
+    const source = sourceArticles.get(normalizarNombre(article.name))?.article;
+    if (!source || source.id === article.id || !tieneFormato(source)) continue;
+
+    if (article.unidadesPorCaja !== source.unidadesPorCaja) {
+      article.unidadesPorCaja = source.unidadesPorCaja ?? null;
+      changed = true;
+    }
+    if (article.unidadesPorPaquete !== source.unidadesPorPaquete) {
+      article.unidadesPorPaquete = source.unidadesPorPaquete ?? null;
+      changed = true;
+    }
+    if (article.modoPedido !== source.modoPedido) {
+      article.modoPedido = source.modoPedido || 'ambos';
+      changed = true;
+    }
+  }
+  return changed;
+}
+
 export function migrarCatalogo(catalog) {  if (!catalog || !Array.isArray(catalog.departments)) return { catalog, changed: false };
   let changed = false;
 
@@ -153,6 +222,21 @@ export function migrarCatalogo(catalog) {  if (!catalog || !Array.isArray(catalo
     }
   }
 
+  // Roland Garros suma los productos repetidos (Refrescos nevera / Mini almacén).
+  const roland = catalog.departments.find((d) => d.id === 'roland-garros');
+  if (roland && !('sumarRepetidos' in roland)) {
+    roland.sumarRepetidos = true;
+    changed = true;
+  }
+
+  // Copia una sola vez los formatos preparados en Roland Garros al resto.
+  if (!catalog.formatosSincronizados) {
+    const sync = sincronizarFormatos(catalog);
+    catalog.formatosSincronizados = true;
+    changed = true;
+    if (sync) changed = true;
+  }
+
   return { catalog, changed };
 }
 
@@ -162,17 +246,18 @@ export function migrarCatalogo(catalog) {  if (!catalog || !Array.isArray(catalo
 export function enriquecerPedido(order, catalog) {
   const articles = new Map((catalog.articles || []).map((a) => [a.id, a]));
   const categories = new Map((catalog.categories || []).map((c) => [c.id, c]));
-  return {
-    ...order,
-    items: (order.items || []).map((item) => {
-      const article = articles.get(item.articleId);
-      const category = article?.categoryId ? categories.get(article.categoryId) : null;
-      return {
-        ...item,
-        unidadesPorCaja: item.unidadesPorCaja ?? article?.unidadesPorCaja ?? null,
-        modoPedido: item.modoPedido || article?.modoPedido || 'ambos',
-        categoryColor: item.categoryColor ?? category?.color ?? null,
-      };
-    }),
-  };
+  const department = (catalog.departments || []).find((d) => d.id === order.departmentId);
+  let items = (order.items || []).map((item) => {
+    const article = articles.get(item.articleId);
+    const category = article?.categoryId ? categories.get(article.categoryId) : null;
+    return {
+      ...item,
+      unidadesPorCaja: item.unidadesPorCaja ?? article?.unidadesPorCaja ?? null,
+      unidadesPorPaquete: item.unidadesPorPaquete ?? article?.unidadesPorPaquete ?? null,
+      modoPedido: item.modoPedido || article?.modoPedido || 'ambos',
+      categoryColor: item.categoryColor ?? category?.color ?? null,
+    };
+  });
+  if (department?.sumarRepetidos) items = agruparPorNombre(items);
+  return { ...order, items };
 }

@@ -117,6 +117,22 @@ try {
       adminWimbledon.categories.some((c) => c.name === name && c.color),
     ),
   );
+
+  const adminCafeteria = await store.getAdminCatalog('cafeteria');
+  const aquariusCafeteria = adminCafeteria.articles.find((a) => a.name === 'AQUARIUS NARANJA');
+  check('formatos copiados desde Roland Garros', aquariusCafeteria?.unidadesPorCaja === 24);
+
+  const rolandSaved = await store.saveOrder('roland-garros', '2026-12-07', {
+    requestedBy: 'Prueba suma',
+    items: [
+      { articleId: 'art-roland-garros-059', cajas: 1, unidades: 0 },
+      { articleId: 'art-roland-garros-153', cajas: 1, unidades: 3 },
+    ],
+  });
+  check(
+    'Roland Garros suma productos repetidos',
+    rolandSaved.order?.items?.length === 1 && rolandSaved.order?.items?.[0]?.cajas === 2,
+  );
   const muga = adminWimbledon.articles.find((a) => a.name.includes('MUGA'));
   check('vino con 6 unidades por caja', muga?.unidadesPorCaja === 6 && muga?.modoPedido === 'ambos');
 

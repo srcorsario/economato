@@ -1,5 +1,6 @@
 import { getState } from './db.js';
 import { collator, HttpError, isValidMonth } from './util.js';
+import { normalizarNombre } from './catalogo.js';
 
 /**
  * Agrega los pedidos de un mes.
@@ -21,6 +22,7 @@ export function resumenMensual({ mes, departamento = 'todos', user }) {
 
   const deptIndex = new Map(state.departments.map((d, i) => [d.id, i]));
   const deptName = new Map(state.departments.map((d) => [d.id, d.name]));
+  const deptSuma = new Map(state.departments.map((d) => [d.id, Boolean(d.sumarRepetidos)]));
   const catIndex = new Map();
   for (const d of state.departments) {
     state.categories
@@ -36,6 +38,7 @@ export function resumenMensual({ mes, departamento = 'todos', user }) {
     const d = deptAgg.get(order.departmentId) || {
       id: order.departmentId,
       name: deptName.get(order.departmentId) ?? order.departmentId,
+      sumarRepetidos: deptSuma.get(order.departmentId) || false,
       pedidos: 0,
       lineas: 0,
       cajas: 0,
@@ -49,7 +52,9 @@ export function resumenMensual({ mes, departamento = 'todos', user }) {
       d.paquetes += item.paquetes || 0;
       d.unidades += item.unidades || 0;
 
-      const key = `${order.departmentId}|${item.articleId}|${item.name}`;
+      const key = deptSuma.get(order.departmentId)
+        ? `${order.departmentId}|${normalizarNombre(item.name)}`
+        : `${order.departmentId}|${item.articleId}|${item.name}`;
       const agg = artAgg.get(key) || {
         articleId: item.articleId,
         departmentId: order.departmentId,

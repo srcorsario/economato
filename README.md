@@ -282,6 +282,13 @@ Al abrir una instalación que ya tenía datos, el catálogo se actualiza automá
 colores, separa los vinos y rellena los formatos de caja que falten. Los pedidos guardados no se
 modifican.
 
+Los **formatos preparados en Roland Garros** (unidades por caja, unidades por paquete y modo de
+pedido) se copian una vez a los artículos con el mismo nombre del resto de departamentos.
+
+En **Roland Garros**, los productos repetidos en varios almacenes (por ejemplo «Refrescos nevera
+stock» y «Mini almacén ascensor») se suman automáticamente: aunque se pidan en filas distintas, en
+economato, la impresión, el resumen y el CSV aparecen como una sola línea con el total.
+
 Ocultar un artículo lo retira del catálogo sin borrarlo. Si ya formaba parte de un pedido guardado,
 ese pedido lo conserva y el departamento lo sigue viendo en el grupo **«Otros (descatalogados)»**
 hasta que lo retire.
@@ -418,7 +425,7 @@ Modo local (servidor aislado, 78 comprobaciones):
 node tests/api.test.mjs
 ```
 
-Modo GitHub (API simulada, 30 comprobaciones):
+Modo GitHub (API simulada, 32 comprobaciones):
 
 ```bash
 node github/tests/store.test.mjs

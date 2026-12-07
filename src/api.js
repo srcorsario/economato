@@ -13,7 +13,7 @@ import {
 } from './auth.js';
 import { collator, entero, HttpError, isValidDate, json, slugify, texto, todayMadrid } from './util.js';
 import { resumenMensual } from './resumen.js';
-import { enriquecerPedido } from './catalogo.js';
+import { agruparPorNombre, enriquecerPedido, normalizarNombre } from './catalogo.js';
 
 const loginAttempts = new Map();
 const MAX_ATTEMPTS = 8;
@@ -247,6 +247,7 @@ async function handleGuardarPedido(req, res, departmentId, fecha) {
 
   const body = await readJson(req);
   const state = getState();
+  const department = departmentOf(departmentId);
   const categories = new Map(
     state.categories.filter((c) => c.departmentId === departmentId).map((c) => [c.id, c]),
   );
@@ -324,8 +325,9 @@ async function handleGuardarPedido(req, res, departmentId, fecha) {
     const ob = active.get(b.articleId)?.order ?? (b.custom ? 200000 : 100000);
     return oa - ob || collator.compare(a.name, b.name);
   });
+  const finalItems = department?.sumarRepetidos ? agruparPorNombre(items) : items;
 
-  if (!items.length) {
+  if (!finalItems.length) {
     if (existing) {
       state.orders = state.orders.filter((o) => o !== existing);
       persist();
@@ -337,7 +339,7 @@ async function handleGuardarPedido(req, res, departmentId, fecha) {
   const now = new Date().toISOString();
   let order;
   if (existing) {
-    existing.items = items;
+    existing.items = finalItems;
     existing.requestedBy = requestedBy;
     existing.updatedAt = now;
     existing.updatedBy = user.username;
@@ -352,7 +354,7 @@ async function handleGuardarPedido(req, res, departmentId, fecha) {
       createdBy: user.username,
       updatedAt: now,
       updatedBy: user.username,
-      items,
+      items: finalItems,
     };
     state.orders.push(order);
   }
@@ -387,7 +389,9 @@ function handleResumenCsv(req, res, url) {
       .join(';'),
   ];
   for (const order of data.pedidos) {
-    for (const item of order.items) {
+    const department = data.departamentos.find((d) => d.id === order.departmentId);
+    const items = department?.sumarRepetidos ? agruparPorNombre(order.items) : order.items;
+    for (const item of items) {
       const factorCaja = Number(item.unidadesPorCaja) || 0;
       const factorPaquete = Number(item.unidadesPorPaquete) || 0;
       const totalUds =

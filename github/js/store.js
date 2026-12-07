@@ -4,7 +4,7 @@
  * Lee y escribe JSON en un repositorio privado mediante la API de GitHub.
  * El token se guarda solo en el navegador (localStorage), nunca en el repositorio.
  */
-import { migrarCatalogo } from './catalogo.js';
+import { agruparPorNombre, migrarCatalogo, normalizarNombre } from './catalogo.js';
 
 const API_ROOT = 'https://api.github.com';
 const CONFIG_KEY = 'economato.github.config';
@@ -881,7 +881,7 @@ async function loadMonth(departmentId, month, { force = false } = {}) {
   return data;
 }
 
-function buildItems(rawItems, active, categories, previous, departmentId) {
+function buildItems(rawItems, active, categories, previous, departmentId, sumarRepetidos = false) {
   const chosen = new Map();
   for (const raw of Array.isArray(rawItems) ? rawItems : []) {
     const articleId = String(raw?.articleId ?? '');
@@ -940,30 +940,31 @@ function buildItems(rawItems, active, categories, previous, departmentId) {
     }
   }
 
-  return [...chosen.values()].sort((a, b) => {
+  const items = [...chosen.values()].sort((a, b) => {
     const oa = active.get(a.articleId)?.order ?? (a.custom ? 200000 : 100000);
     const ob = active.get(b.articleId)?.order ?? (b.custom ? 200000 : 100000);
     return oa - ob || collator.compare(a.name, b.name);
   });
+  return sumarRepetidos ? agruparPorNombre(items) : items;
 }
 
 function enriquecerPedido(order, catalog) {
   const articles = new Map(catalog.articles.map((a) => [a.id, a]));
   const categories = new Map(catalog.categories.map((c) => [c.id, c]));
-  return {
-    ...order,
-    items: (order.items || []).map((item) => {
-      const article = articles.get(item.articleId);
-      const category = article?.categoryId ? categories.get(article.categoryId) : null;
-      return {
-        ...item,
-        unidadesPorCaja: item.unidadesPorCaja ?? article?.unidadesPorCaja ?? null,
-        unidadesPorPaquete: item.unidadesPorPaquete ?? article?.unidadesPorPaquete ?? null,
-        modoPedido: item.modoPedido || article?.modoPedido || 'ambos',
-        categoryColor: item.categoryColor ?? category?.color ?? null,
-      };
-    }),
-  };
+  const department = catalog.departments.find((d) => d.id === order.departmentId);
+  let items = (order.items || []).map((item) => {
+    const article = articles.get(item.articleId);
+    const category = article?.categoryId ? categories.get(article.categoryId) : null;
+    return {
+      ...item,
+      unidadesPorCaja: item.unidadesPorCaja ?? article?.unidadesPorCaja ?? null,
+      unidadesPorPaquete: item.unidadesPorPaquete ?? article?.unidadesPorPaquete ?? null,
+      modoPedido: item.modoPedido || article?.modoPedido || 'ambos',
+      categoryColor: item.categoryColor ?? category?.color ?? null,
+    };
+  });
+  if (department?.sumarRepetidos) items = agruparPorNombre(items);
+  return { ...order, items };
 }
 
 export async function getOrders(fecha, departmentFilter = 'todos') {
@@ -1020,7 +1021,7 @@ export async function saveOrder(departmentId, fecha, body) {
     const data = file?.data ?? { version: 1, departmentId, month, orders: [] };
     const existing = (data.orders || []).find((o) => o.date === fecha);
     const previous = new Map((existing?.items || []).map((i) => [i.articleId, i]));
-    const items = buildItems(body?.items, active, categories, previous, departmentId);
+    const items = buildItems(body?.items, active, categories, previous, departmentId, department.sumarRepetidos);
     const now = new Date().toISOString();
 
     if (!items.length) {
@@ -1091,6 +1092,7 @@ export async function getResumen(mes, departmentFilter = 'todos') {
   }
 
   const deptIndex = new Map(catalog.departments.map((d, i) => [d.id, i]));
+  const deptSuma = new Map(catalog.departments.map((d) => [d.id, Boolean(d.sumarRepetidos)]));
   const catIndex = new Map();
   for (const d of catalog.departments) {
     sorted(catalog.categories.filter((c) => c.departmentId === d.id)).forEach((c, i) =>
@@ -1106,6 +1108,7 @@ export async function getResumen(mes, departmentFilter = 'todos') {
     const d = deptAgg.get(order.departmentId) || {
       id: order.departmentId,
       name: deptName,
+      sumarRepetidos: Boolean(catalog.departments.find((x) => x.id === order.departmentId)?.sumarRepetidos),
       pedidos: 0,
       lineas: 0,
       cajas: 0,
@@ -1118,7 +1121,9 @@ export async function getResumen(mes, departmentFilter = 'todos') {
       d.cajas += item.cajas || 0;
       d.paquetes += item.paquetes || 0;
       d.unidades += item.unidades || 0;
-      const key = `${order.departmentId}|${item.articleId}|${item.name}`;
+      const key = deptSuma.get(order.departmentId)
+        ? `${order.departmentId}|${normalizarNombre(item.name)}`
+        : `${order.departmentId}|${item.articleId}|${item.name}`;
       const agg = artAgg.get(key) || {
         articleId: item.articleId,
         departmentId: order.departmentId,
@@ -1184,7 +1189,9 @@ export async function getResumenCsv(mes, departmentFilter = 'todos') {
       .join(';'),
   ];
   for (const order of data.pedidos) {
-    for (const item of order.items) {
+    const department = data.departamentos.find((d) => d.id === order.departmentId);
+    const items = department?.sumarRepetidos ? agruparPorNombre(order.items) : order.items;
+    for (const item of items) {
       const factorCaja = Number(item.unidadesPorCaja) || 0;
       const factorPaquete = Number(item.unidadesPorPaquete) || 0;
       const totalUds =

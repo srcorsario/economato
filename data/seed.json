@@ -10,7 +10,8 @@
   {
    "id": "roland-garros",
    "name": "Roland Garros",
-   "order": 2
+   "order": 2,
+   "sumarRepetidos": true
   },
   {
    "id": "club-house",
@@ -364,7 +365,7 @@
    "unidad": "caja",
    "order": 11,
    "active": true,
-   "unidadesPorCaja": null,
+   "unidadesPorCaja": 24,
    "modoPedido": "ambos",
    "unidadesPorPaquete": null
   },
@@ -377,7 +378,7 @@
    "unidad": "caja",
    "order": 12,
    "active": true,
-   "unidadesPorCaja": null,
+   "unidadesPorCaja": 24,
    "modoPedido": "ambos",
    "unidadesPorPaquete": null
   },
@@ -403,7 +404,7 @@
    "unidad": "caja",
    "order": 14,
    "active": true,
-   "unidadesPorCaja": null,
+   "unidadesPorCaja": 24,
    "modoPedido": "ambos",
    "unidadesPorPaquete": null
   },
@@ -429,7 +430,7 @@
    "unidad": "caja",
    "order": 16,
    "active": true,
-   "unidadesPorCaja": null,
+   "unidadesPorCaja": 24,
    "modoPedido": "ambos",
    "unidadesPorPaquete": null
   },
@@ -962,7 +963,7 @@
    "unidad": "caja",
    "order": 57,
    "active": true,
-   "unidadesPorCaja": null,
+   "unidadesPorCaja": 24,
    "modoPedido": "ambos",
    "unidadesPorPaquete": null
   },
@@ -975,7 +976,7 @@
    "unidad": "ud",
    "order": 58,
    "active": true,
-   "unidadesPorCaja": null,
+   "unidadesPorCaja": 24,
    "modoPedido": "ambos",
    "unidadesPorPaquete": null
   },
@@ -1001,7 +1002,7 @@
    "unidad": "ud",
    "order": 60,
    "active": true,
-   "unidadesPorCaja": null,
+   "unidadesPorCaja": 24,
    "modoPedido": "ambos",
    "unidadesPorPaquete": null
   },
@@ -1469,7 +1470,7 @@
    "unidad": "botella",
    "order": 96,
    "active": true,
-   "unidadesPorCaja": null,
+   "unidadesPorCaja": 6,
    "modoPedido": "ambos",
    "unidadesPorPaquete": null
   },
@@ -2951,7 +2952,7 @@
    "unidad": "caja",
    "order": 114,
    "active": true,
-   "unidadesPorCaja": null,
+   "unidadesPorCaja": 24,
    "modoPedido": "ambos",
    "unidadesPorPaquete": null
   },
@@ -2964,7 +2965,7 @@
    "unidad": "caja",
    "order": 115,
    "active": true,
-   "unidadesPorCaja": null,
+   "unidadesPorCaja": 24,
    "modoPedido": "ambos",
    "unidadesPorPaquete": null
   },
@@ -2977,7 +2978,7 @@
    "unidad": "caja",
    "order": 116,
    "active": true,
-   "unidadesPorCaja": null,
+   "unidadesPorCaja": 24,
    "modoPedido": "ambos",
    "unidadesPorPaquete": null
   },
@@ -3016,7 +3017,7 @@
    "unidad": "caja",
    "order": 119,
    "active": true,
-   "unidadesPorCaja": null,
+   "unidadesPorCaja": 24,
    "modoPedido": "ambos",
    "unidadesPorPaquete": null
   },
@@ -3029,7 +3030,7 @@
    "unidad": "caja",
    "order": 120,
    "active": true,
-   "unidadesPorCaja": null,
+   "unidadesPorCaja": 24,
    "modoPedido": "ambos",
    "unidadesPorPaquete": null
   },
@@ -3042,7 +3043,7 @@
    "unidad": "caja",
    "order": 121,
    "active": true,
-   "unidadesPorCaja": null,
+   "unidadesPorCaja": 24,
    "modoPedido": "ambos",
    "unidadesPorPaquete": null
   },
@@ -3055,7 +3056,7 @@
    "unidad": "caja",
    "order": 122,
    "active": true,
-   "unidadesPorCaja": null,
+   "unidadesPorCaja": 24,
    "modoPedido": "ambos",
    "unidadesPorPaquete": null
   },
@@ -3068,7 +3069,7 @@
    "unidad": "caja",
    "order": 123,
    "active": true,
-   "unidadesPorCaja": null,
+   "unidadesPorCaja": 24,
    "modoPedido": "ambos",
    "unidadesPorPaquete": null
   },
@@ -4784,7 +4785,7 @@
    "unidad": "ud",
    "order": 11,
    "active": true,
-   "unidadesPorCaja": null,
+   "unidadesPorCaja": 24,
    "modoPedido": "ambos",
    "unidadesPorPaquete": null
   },
@@ -4797,7 +4798,7 @@
    "unidad": "ud",
    "order": 12,
    "active": true,
-   "unidadesPorCaja": null,
+   "unidadesPorCaja": 24,
    "modoPedido": "ambos",
    "unidadesPorPaquete": null
   },
@@ -4823,7 +4824,7 @@
    "unidad": "ud",
    "order": 14,
    "active": true,
-   "unidadesPorCaja": null,
+   "unidadesPorCaja": 24,
    "modoPedido": "ambos",
    "unidadesPorPaquete": null
   },
@@ -4836,7 +4837,7 @@
    "unidad": "ud",
    "order": 15,
    "active": true,
-   "unidadesPorCaja": null,
+   "unidadesPorCaja": 24,
    "modoPedido": "ambos",
    "unidadesPorPaquete": null
   },
@@ -5265,7 +5266,7 @@
    "unidad": "ud",
    "order": 48,
    "active": true,
-   "unidadesPorCaja": null,
+   "unidadesPorCaja": 24,
    "modoPedido": "ambos",
    "unidadesPorPaquete": null
   },
@@ -5278,7 +5279,7 @@
    "unidad": "ud",
    "order": 49,
    "active": true,
-   "unidadesPorCaja": null,
+   "unidadesPorCaja": 24,
    "modoPedido": "ambos",
    "unidadesPorPaquete": null
   },
@@ -5746,7 +5747,7 @@
    "unidad": "ud",
    "order": 85,
    "active": true,
-   "unidadesPorCaja": null,
+   "unidadesPorCaja": 6,
    "modoPedido": "ambos",
    "unidadesPorPaquete": null
   },
@@ -5772,7 +5773,7 @@
    "unidad": "ud",
    "order": 87,
    "active": true,
-   "unidadesPorCaja": null,
+   "unidadesPorCaja": 6,
    "modoPedido": "ambos",
    "unidadesPorPaquete": null
   },
@@ -8239,5 +8240,6 @@
    "departmentId": "eventos",
    "passwordHash": "scrypt$16384$8$1$75340dcca6d2fe4281a1008b656574d4$63cd1ddad14edde63a15ee244bb28ab8ca9f8562562fc02e968bc8263eba1cb5c070620fabda282000676eec414e7aad96c248985618262050453410b4fcd9e9"
   }
- ]
+ ],
+ "formatosSincronizados": true
 }

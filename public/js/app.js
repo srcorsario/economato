@@ -273,8 +273,33 @@ function buildGroups() {
   return result;
 }
 
+function normalizarProducto(value) {
+  return String(value ?? '')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toUpperCase()
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+function marcarDuplicados(groups) {
+  const counts = new Map();
+  for (const group of groups) {
+    for (const article of group.articles) {
+      const key = normalizarProducto(article.name);
+      counts.set(key, (counts.get(key) || 0) + 1);
+    }
+  }
+  for (const group of groups) {
+    for (const article of group.articles) {
+      article.duplicado = counts.get(normalizarProducto(article.name)) > 1;
+    }
+  }
+}
+
 function renderPedido() {
   const groups = buildGroups();
+  if (state.catalog.department.sumarRepetidos) marcarDuplicados(groups);
   const hasArticles = groups.length > 0;
 
   viewEl.innerHTML = `
@@ -282,7 +307,11 @@ function renderPedido() {
       <div>
         <p class="eyebrow">${ui.esc(state.catalog.department.name)}</p>
         <h1>Pedido de economato</h1>
-        <p class="sub">Añade cajas o unidades a los artículos que necesites. Solo se guardarán los que tengan cantidad, manteniendo sus categorías.</p>
+        <p class="sub">Añade cajas, paquetes o unidades a los artículos que necesites. Solo se guardarán los que tengan cantidad, manteniendo sus categorías.${
+          state.catalog.department.sumarRepetidos
+            ? ' Los productos repetidos en varios almacenes se suman en un solo total.'
+            : ''
+        }</p>
       </div>
       <div class="head-actions">
         <button type="button" class="btn soft" data-action="nuevo-manual">${ui.icon('plus')} Añadir artículo</button>
@@ -373,6 +402,7 @@ function renderArticulo(article, group) {
         }
         ${muestraCajas && factorCaja ? `<span class="stock-badge pack-badge">1 caja = ${factorCaja} uds</span>` : ''}
         ${muestraPaquetes && factorPaquete ? `<span class="stock-badge pack-badge">1 paquete = ${factorPaquete} uds</span>` : ''}
+        ${article.duplicado ? '<span class="stock-badge">Se suma con otro almacén</span>' : ''}
         ${(muestraCajas && factorCaja) || (muestraPaquetes && factorPaquete) ? `<span class="pack-eq hidden" data-eq="${ui.esc(article.id)}"></span>` : ''}
       </div>
     </div>
